@@ -59,11 +59,17 @@ export function roadDist(x,z){let b=[1e9];for(const r of W.roads){const d=segDis
 
 /* ---------- batching: one mesh per material per map tile ---------- */
 const TILE=95,NS=v=>new T.Vector2(v,v),L=o=>new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.86,...o});
+/* during a rampage, whatever sits between the camera and Houdini dissolves so he is never hidden */
+export const uCut={value:new T.Vector2(0,20)};
+const CUTS=`if(uCut.x>0.){float ct=vViewPosition.z,cq=length(vViewPosition.xy)/max(ct,.1),ci=max(1.-smoothstep(.27,.46,cq),1.-smoothstep(3.,8.,ct))*(1.-smoothstep(uCut.y-2.6,uCut.y-.4,ct))*uCut.x;if(ci>.02+.96*fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))))discard;}
+#include <clipping_planes_fragment>`;
+function clip(m){const f=m.onBeforeCompile,k=m.customProgramCacheKey();m.onBeforeCompile=(s,r)=>{f.call(m,s,r);s.uniforms.uCut=uCut;s.fragmentShader='uniform vec2 uCut;\n'+s.fragmentShader.replace('#include <clipping_planes_fragment>',CUTS)};m.customProgramCacheKey=()=>'cut'+k;return m}
 export const MAT={
   brick:L({map:TX.brick,normalMap:TX.brickN,normalScale:NS(1.1)}),brick2:L({map:TX.brick2,normalMap:TX.brick2N,normalScale:NS(1.1)}),siding:L({map:TX.siding,bumpMap:TX.siding,bumpScale:2.5,roughness:.7}),
   roof:L({map:TX.roof,normalMap:TX.roofN,normalScale:NS(1.3),roughness:.92}),plain:L({roughness:.7}),
   road:L({map:TX.road,normalMap:TX.roadN,normalScale:NS(.55),roughness:.88,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}),
   trim:L({map:TX.trim,roughness:1,roughnessMap:TX.trimR,envMapIntensity:1.5,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1})};
+for(const k in MAT)if(k!='road')clip(MAT[k]);
 const geo=o=>{const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(o.p,3));g.setAttribute('normal',new T.Float32BufferAttribute(o.n,3));g.setAttribute('uv',new T.Float32BufferAttribute(o.u,2));g.setAttribute('color',new T.Float32BufferAttribute(o.c,3));return g};
 class Batch{
   constructor(){this.t={}}
@@ -190,7 +196,7 @@ function sway(m,leafy){
       float ph=instanceMatrix[3][0]*.13+instanceMatrix[3][2]*.17,am=.012*max(position.y-1.,0.);
       transformed.x+=sin(uT*1.3+ph+position.y*.3)*am;transformed.z+=cos(uT*1.1+ph+position.x*.4)*am*.7;`);
     if(leafy)s.fragmentShader=s.fragmentShader.replace('#include <normal_fragment_begin>',UPN).replace('#include <opaque_fragment>','outgoingLight+=diffuseColor.rgb*vec3(.10,.12,.03)*clamp(normal.y+.6,0.,1.);\n#include <opaque_fragment>')};
-  m.customProgramCacheKey=()=>'sway'+leafy;return m}
+  m.customProgramCacheKey=()=>'sway'+leafy;return clip(m)}
 export const zones=[];
 // a freight line through the gap behind Houdini's house
 export const RAIL=[[62,190],[60,120],[58.5,60],[58.5,-60],[58,-130],[50.5,-180],[47,-235],[51,-285],[51,-330],[50,-384]];

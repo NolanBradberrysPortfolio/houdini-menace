@@ -1,5 +1,5 @@
 // Loose objects, fences, particles and the light physics that lets everything be knocked around.
-import {T,W,C,R,rr,pick,clamp,lerp,mergeGeometries,TX,terrain,waterAt,roadDist,segDist,roofAt,wallPush,insideHouse,houses,pools,drives,toWorld,toLocal,trees,RAIL,X0,Z0,X1,Z1} from './gfx.js';
+import {T,W,C,R,rr,pick,clamp,lerp,mergeGeometries,TX,terrain,waterAt,roadDist,segDist,roofAt,wallPush,insideHouse,houses,pools,drives,toWorld,toLocal,trees,RAIL,X0,Z0,X1,Z1,LOW} from './gfx.js';
 
 /* ---------- shapes ---------- */
 const box=(w,h,d)=>new T.BoxGeometry(w,h,d),cyl=(a,b,h,s=14)=>new T.CylinderGeometry(a,b,h,s),sph=(r,s=14)=>new T.SphereGeometry(r,s,s*.7|0),cone=(r,h,s=14)=>new T.ConeGeometry(r,h,s),tor=(r,t,s=20)=>new T.TorusGeometry(r,t,8,s);
@@ -203,17 +203,35 @@ export function buildFences(scene){
   fences.forEach((f,i)=>{f.i=i;_m.compose(_v.set(f.x,f.y+.93,f.z),_q.setFromAxisAngle(UP,f.a),_s.set(f.w,1,1));fm.setMatrixAt(i,_m);{const v=rr(.8,1.12);fm.setColorAt(i,c.setRGB(v,v*rr(.95,1),v*rr(.88,.98)))};const k=Math.floor(f.x/FC)*4096+Math.floor(f.z/FC);FG.has(k)||FG.set(k,[]);FG.get(k).push(f)});scene.add(fm)}
 
 /* ---------- particles ---------- */
-const DN=700,PN=260,deb=[],pf=[];let dm,pm,di=0,pi=0;
-export function initParticles(scene){dm=new T.InstancedMesh(new T.BoxGeometry(1,1,1),new T.MeshStandardMaterial(),DN);dm.castShadow=true;{const m=new T.MeshStandardMaterial({emissive:'#3a3630',transparent:true,opacity:.8,depthWrite:false,roughness:1});m.onBeforeCompile=s=>{s.fragmentShader=s.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\nfloat fc=abs(dot(normalize(vNormal),normalize(vViewPosition)));diffuseColor.a*=smoothstep(.02,.95,fc*fc);')};pm=new T.InstancedMesh(new T.IcosahedronGeometry(1,3),m,PN)}const c=C('#fff');_m.makeScale(0,0,0);for(const[m,n,l]of[[dm,DN,deb],[pm,PN,pf]]){m.frustumCulled=false;for(let i=0;i<n;i++){m.setMatrixAt(i,_m);m.setColorAt(i,c);l.push({l:0,q:new T.Quaternion()})}scene.add(m)}}
+const DN=LOW?420:900,deb=[];let dm,di=0;
+export function initParticles(scene){dm=new T.InstancedMesh(new T.BoxGeometry(1,1,1),new T.MeshStandardMaterial(),DN);dm.castShadow=true;initSmoke(scene);const c=C('#fff');_m.makeScale(0,0,0);for(const[m,n,l]of[[dm,DN,deb]]){m.frustumCulled=false;for(let i=0;i<n;i++){m.setMatrixAt(i,_m);m.setColorAt(i,c);l.push({l:0,q:new T.Quaternion()})}scene.add(m)}}
 const _c=new T.Color();
 export function debris(x,y,z,vx,vy,vz,s,col,life=3,wet=0){const i=di=(di+1)%DN,d=deb[i],a=Array.isArray(s)?s:[s,s*rr(.6,1.3),s*rr(.6,1.3)];Object.assign(d,{x,y,z,vx,vy,vz,s:a,l:life*rr(.7,1.2),wet,wx:rr(-9,9),wz:rr(-9,9),r:0});d.q.set(rr(-1,1),rr(-1,1),rr(-1,1),1).normalize();dm.setColorAt(i,_c.set(col));dm.instanceColor.needsUpdate=true}
-export function puff(x,y,z,s,n,col='#fff',sp=2.4){for(let k=0;k<n;k++){const i=pi=(pi+1)%PN,a=rr(0,6.283),u=rr(.2,1);Object.assign(pf[i],{x:x+rr(-.3,.3)*s,y:y+rr(-.1,.3)*s,z:z+rr(-.3,.3)*s,vx:Math.cos(a)*sp*u,vy:rr(.4,1.6)*sp*.5,vz:Math.sin(a)*sp*u,s:s*rr(.4,1),l:rr(.45,.95),m:0});pf[i].m=pf[i].l;pm.setColorAt(i,_c.set(col));pm.instanceColor.needsUpdate=true}}
+/* soft smoke, ash and embers, all in one point cloud. Sprites fade out as they near the lens, so they can never cover the view. */
+const SN=LOW?620:1700,sm=[];let sp,si=0;
+export function initSmoke(scene){const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(new Float32Array(SN*3).fill(-999),3));g.setAttribute('col',new T.BufferAttribute(new Float32Array(SN*4),4));g.setAttribute('sz',new T.BufferAttribute(new Float32Array(SN*2),2));for(let i=0;i<SN;i++)sm.push({l:0});
+  const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d');for(let i=0;i<46;i++){const a=R()*6.283,d=Math.sqrt(R())*34,r=rr(12,29),q=x.createRadialGradient(64+Math.cos(a)*d,64+Math.sin(a)*d,0,64+Math.cos(a)*d,64+Math.sin(a)*d,r);q.addColorStop(0,'rgba(255,255,255,.17)');q.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=q;x.fillRect(0,0,128,128)}
+  const m=new T.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{uH:{value:500},uL:{value:1},uM:{value:new T.CanvasTexture(c)}},vertexShader:`attribute vec4 col;attribute vec2 sz;uniform float uH;varying vec4 vC;varying float vK;void main(){vec4 v=modelViewMatrix*vec4(position,1.);float d=max(.1,-v.z);vC=col;vK=sz.y;float w=abs(sz.x);
+    if(sz.y<.5)vC.a*=smoothstep(w*.9+1.,w*2.6+4.,d);float p=w*2.*projectionMatrix[1][1]*uH/d;gl_PointSize=min(p,uH*.62);gl_Position=vC.a<.004?vec4(9.,9.,9.,1.):projectionMatrix*v;}`,
+    fragmentShader:`uniform sampler2D uM;uniform float uL;varying vec4 vC;varying float vK;void main(){vec2 u=gl_PointCoord;float a;vec3 c=vC.rgb;if(vK<.5){a=texture2D(uM,u).a;c*=uL*(1.12-.4*u.y);}else if(vK<1.5){float r=(vK-1.)*15.;vec2 q=mat2(cos(r),-sin(r),sin(r),cos(r))*(u-.5);q.y*=1.15+3.*abs(sin(r*1.7));float e=atan(q.y,q.x);a=1.-smoothstep(.3,.4,length(q)*(1.+.22*sin(e*3.+r)+.16*sin(e*7.)));c*=uL;}else{a=1.-smoothstep(.1,.5,length(u-.5));}a*=vC.a;if(a<.01)discard;gl_FragColor=vec4(c,a);
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
+    }`});const vp=new T.Vector4();sp=new T.Points(g,m);sp.frustumCulled=false;sp.renderOrder=6;sp.onBeforeRender=(r,s)=>{r.getCurrentViewport(vp);m.uniforms.uH.value=vp.w*.5;m.uniforms.uL.value=Math.max(.25,s.environmentIntensity==null?1:s.environmentIntensity)*1.05;m.uniformsNeedUpdate=true};scene.add(sp)}
+const _k=new T.Color();
+function smoke(o,col){const i=si=(si+1)%SN;_k.set(col);sm[i]=Object.assign(o,{r:_k.r,g:_k.g,b:_k.b,m:o.l})}
+export function dust(x,y,z,vx,vy,vz,s,l,col='#cfc3ae',a=.35){smoke({x,y,z,vx,vy,vz,s,l,a,k:0},col)}
+/* hot=0 grey flake that drifts down, hot=1 glowing ember */
+export function ash(x,y,z,vx,vy,vz,hot){smoke({x,y,z,vx,vy,vz,s:hot?rr(.04,.09):rr(.05,.13),l:hot?rr(1.6,3.6):rr(4.5,9),a:hot?1:.85,k:hot?2:1,w:rr(0,6.3)},hot?pick(['#ff7a1e','#ffab3d','#ff4a14']):pick(['#4a4643','#8d8882','#bdb8b1','#d6d1ca','#2b2826']));if(hot){const q=sm[si];q.r*=3;q.g*=3;q.b*=3}}
+export function puff(x,y,z,s,n,col='#fff',v=2.4){for(let k=0;k<n;k++){const a=rr(0,6.283),u=rr(.2,1);dust(x+rr(-.3,.3)*s,y+rr(-.1,.3)*s,z+rr(-.3,.3)*s,Math.cos(a)*v*u,rr(.4,1.6)*v*.5,Math.sin(a)*v*u,s*rr(.55,1.15),rr(.5,1.05),col,.62)}}
+function stepSmoke(dt){const g=sp.geometry.attributes,A=g.position.array,K=g.col.array,Z=g.sz.array;let hi=0;for(let i=0;i<SN;i++){const p=sm[i];if(p.l<=0){if(p.z0!==1){p.z0=1;K[i*4+3]=0;A[i*3+1]=-999}continue}p.l-=dt;const t=1-Math.max(0,p.l)/p.m;let a=p.a,s=p.s;
+    if(p.k){const f=Math.exp(-dt*(p.k==2?1.1:1.7));p.vx=p.vx*f+Math.sin(p.l*2.1+p.w)*dt*1.7;p.vz=p.vz*f+Math.cos(p.l*1.7+p.w)*dt*1.7;p.vy=p.vy*f-(p.k==2?-.25:.75)*dt*(1-f+1);const gy=terrain(p.x,p.z)+.05;if(p.y<gy){p.y=gy;p.vx=p.vy=p.vz=0}a*=Math.min(1,p.l*1.2)*(p.k==2?.55+.45*Math.sin(p.l*17+p.w):1)}
+    else{const f=Math.exp(-dt*2.7);p.vx*=f;p.vz*=f;p.vy*=f;s*=.62+Math.sqrt(t)*1.35;a*=Math.min(1,t*9)*(1-t)*(1-t*.3)}
+    p.x+=p.vx*dt;p.y+=p.vy*dt;p.z+=p.vz*dt;A[i*3]=p.x;A[i*3+1]=p.y;A[i*3+2]=p.z;K[i*4]=p.r;K[i*4+1]=p.g;K[i*4+2]=p.b;K[i*4+3]=a;Z[i*2]=s;Z[i*2+1]=p.k==1?1.2+.2*Math.sin(p.l*1.3+p.w):p.k}g.position.needsUpdate=g.col.needsUpdate=g.sz.needsUpdate=true}
 export function splash(x,y,z,n=10){for(let i=0;i<n*2;i++)debris(x+rr(-.4,.4),y,z+rr(-.4,.4),rr(-3,3),rr(3,8),rr(-3,3),rr(.06,.16),pick(['#cdeef7','#eefcff','#8fcbe0']),1.1,1)}
 export function stepParticles(dt){
   for(let i=0;i<DN;i++){const d=deb[i];if(d.l<=0)continue;d.l-=dt;
     if(!d.r){d.vy-=20*dt;d.x+=d.vx*dt;d.y+=d.vy*dt;d.z+=d.vz*dt;const w=Math.hypot(d.wx,d.wz)||1;d.q.premultiply(_q.setFromAxisAngle(_a.set(d.wx/w,0,d.wz/w),w*dt));const g=Math.max(terrain(d.x,d.z),d.wet?-99:roofAt(d.x,d.z,d.y+.4));if(d.y<g+.04){if(d.wet)d.l=0;d.y=g+.04;if(d.vy<-3){d.vy*=-.35;d.vx*=.6;d.vz*=.6;d.wx*=.6;d.wz*=.6}else{d.r=1;const e=new T.Euler().setFromQuaternion(d.q,'YXZ');d.q.setFromEuler(new T.Euler(d.s[1]>.4?Math.PI/2:0,e.y,0,'YXZ'))}}}
     const k=d.l<=0?0:Math.min(1,d.l*3);_m.compose(_v.set(d.x,d.y,d.z),d.q,_s.set(d.s[0]*k,d.s[1]*k,d.s[2]*k));dm.setMatrixAt(i,_m)}
   dm.instanceMatrix.needsUpdate=true;
-  for(let i=0;i<PN;i++){const p=pf[i];if(p.l<=0)continue;p.l-=dt;const f=Math.exp(-dt*3.5);p.vx*=f;p.vz*=f;p.vy*=f;p.x+=p.vx*dt;p.y+=p.vy*dt;p.z+=p.vz*dt;const t=1-p.l/p.m,k=p.l<=0?0:p.s*Math.min(1,t*7)*Math.sqrt(Math.max(0,1-t));_m.compose(_v.set(p.x,p.y,p.z),_q.identity(),_s.set(k,k,k));pm.setMatrixAt(i,_m)}
-  pm.instanceMatrix.needsUpdate=true}
+  stepSmoke(dt)}
 export {fracture,regrid as regridBody,P as prim,M as join,box,cyl,sph,cone,tor};
