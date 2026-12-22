@@ -5,7 +5,8 @@ import W from './world.js';
 import WWD from './waterway_data.js';
 export const [,Z0,X1]=W.bounds,X0=-420,Z1=530;   // the Waterway sits south of the neighborhood
 export function rng(s){return()=>{s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
-export const R=rng(77),rr=(a,b)=>a+(b-a)*R(),pick=a=>a[R()*a.length|0];
+let rs=77;export const reseed=s=>{rs=s};   // same layout on every device, so online players share one world
+export const R=()=>{rs|=0;rs=rs+0x6D2B79F5|0;let t=Math.imul(rs^rs>>>15,1|rs);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296},rr=(a,b)=>a+(b-a)*R(),pick=a=>a[R()*a.length|0];
 export const clamp=(v,a,b)=>v<a?a:v>b?b:v,lerp=(a,b,t)=>a+(b-a)*t,sst=(a,b,x)=>{x=clamp((x-a)/(b-a),0,1);return x*x*(3-2*x)};
 const C=h=>new T.Color(h);
 
@@ -208,6 +209,7 @@ export function plantTrees(scene){
     {f:canopy(dn(110),blobs([[0,3.1,0,1.2],[.8,2.8,.3,.9],[-.8,2.9,-.2,.9]]),LOW?1.4:1.05,['#c9a08a','#d8b48c','#a8806c','#c8b890']),t:trunk([[0,-.2,0,.6,2.5,.2,.08,.04],[0,-.2,0,-.6,2.5,-.1,.08,.04],[0,-.2,0,.05,2.7,-.4,.08,.04]],'#fff6ea'),m:TX.fall,r:.2},
     {f:canopy(dn(110),around(.25,2.3,y=>lerp(.62,.08,y/2.4)),.62,['#aebf9c','#c4d0ac','#93a888']),t:trunk([[0,-.1,0,0,.5,0,.08,.08]],'#fff2e2'),m:TX.needle,r:.35},
     {f:canopy(dn(80),blobs([[0,.45,0,.55],[.5,.4,.1,.45],[-.5,.42,0,.45]]),.6,['#98ad80','#b3c294','#82996e','#c6cf9e']),t:trunk([[0,-.1,0,0,.3,0,.05,.05]],'#fff2e2'),m:TX.oak,r:.3}];
+  reseed(1500);
   const inZone=(x,z)=>zones.some(q=>x>q[0]&&x<q[2]&&z>q[1]&&z<q[3])||segDist(x,z,RAIL)[0]<4.6;
   const ok=(x,z,m)=>!inZone(x,z)&&terrain(x,z)>-.25&&waterAt(x,z)<-90&&roadDist(x,z)[0]>m&&!W.roads.some(r=>r.bulb&&Math.hypot(r.bulb[0]-x,r.bulb[1]-z)<13)&&!insideHouse(x,z,2.2)&&!pools.some(p=>Math.hypot(p[0]-x,p[1]-z)<6)&&!drives.some(([h,gx,gz,l])=>{const[a,b]=toLocal(h,x,z);return Math.abs(a-gx)<3.9&&b>gz-1&&b<gz+l+2});
   const add=(k,x,z,s)=>trees.push({k,x,z,s:s||rr(.85,1.25),y:terrain(x,z),a:R()*7,sh:0});

@@ -1,4 +1,5 @@
 // Loose objects, fences, particles and the light physics that lets everything be knocked around.
+import {N,emit} from './net.js';
 import {T,W,C,R,rr,pick,clamp,lerp,mergeGeometries,TX,terrain,waterAt,roadDist,segDist,roofAt,wallPush,insideHouse,houses,pools,drives,toWorld,toLocal,trees,RAIL,X0,Z0,X1,Z1,LOW} from './gfx.js';
 
 /* ---------- shapes ---------- */
@@ -108,12 +109,13 @@ function attach(b){const o=b.K;o.live=(o.live||0)+1;if(o.live>o.cap){o.live--;b.
 export function cullProps(V,far){for(const k in K)if(K[k].mesh)K[k].mesh.count=0;for(const b of bodies){const r=b.K.r,lim=r<.14?38:r<.3?far*.55:far;let on=false;for(const v of V){const dx=b.x-v.x,dz=b.z-v.z,d=Math.hypot(dx,dz);if(d<22||d<lim&&dx*v.fx+dz*v.fz>d*.2){on=true;break}}b.i=!b.dead&&on?b.K.mesh.count++:-1;if(b.i>=0)write(b)}for(const k in K){const m=K[k].mesh;if(m)m.visible=m.count>0}}
 export function write(b){if(b.dead||b.i<0)return;b.K.mesh.visible=true;const s=b.sc||1;_m.compose(_v.set(b.x,b.y,b.z),b.q,_s.set(s*(b.fx||1),s*(b.fy||1),s*(b.fx||1)));b.K.mesh.setMatrixAt(b.i,_m);b.K.mesh.instanceMatrix.needsUpdate=true}
 export function spawn(k,x,z,yaw=0,y){const o=K[k],b={K:o,x,z,y:(y==null?terrain(x,z)+o.hh:y),vx:0,vy:0,vz:0,wx:0,wy:0,wz:0,q:new T.Quaternion().setFromAxisAngle(UP,yaw),awake:false,st:0,sc:1};if(o.mesh){attach(b);if(b.dead)return b}bodies.push(b);return b}
-export function remove(b){if(b.dead)return;b.dead=1;const s=grid.get(b.gk);s&&s.delete(b);b.K.live--;if(b.i>=0){_m.makeScale(0,0,0);b.K.mesh.setMatrixAt(b.i,_m);b.K.mesh.instanceMatrix.needsUpdate=true}const i=bodies.indexOf(b);if(i>=0)bodies.splice(i,1)}
+export function remove(b){if(b.dead)return;if(b.id!=null)emit('r',b.id);b.dead=1;const s=grid.get(b.gk);s&&s.delete(b);b.K.live--;if(b.i>=0){_m.makeScale(0,0,0);b.K.mesh.setMatrixAt(b.i,_m);b.K.mesh.instanceMatrix.needsUpdate=true}const i=bodies.indexOf(b);if(i>=0)bodies.splice(i,1)}
 export const upY=b=>1-2*(b.q.x*b.q.x+b.q.z*b.q.z);
 export const support=b=>{const u=Math.abs(upY(b));return b.K.round?b.K.r:u*b.K.hh+Math.sqrt(1-u*u)*Math.min(b.K.r,b.K.dim?b.K.dim[0]:9)};
-export function kick(b,vx,vy,vz,spin=1){b.awake=true;b.st=0;b.vx+=vx;b.vy+=vy;b.vz+=vz;b.wx+=vz*spin+rr(-1,1)*spin;b.wz+=-vx*spin+rr(-1,1)*spin;b.wy+=rr(-2,2)*spin}
+export const claim=b=>{if(N.on&&!N.mute){b.mine=1;b.net=0;b.kt=N.t}};
+export function kick(b,vx,vy,vz,spin=1){claim(b);b.awake=true;b.st=0;b.vx+=vx;b.vy+=vy;b.vz+=vz;b.wx+=vz*spin+rr(-1,1)*spin;b.wz+=-vx*spin+rr(-1,1)*spin;b.wy+=rr(-2,2)*spin}
 /* fines are charged once per object, however it got hit, so chain reactions count */
-export function charge(b,by){if(!b.paid){b.paid=1;hook.hit(b,by)}
+export function charge(b,by){claim(b);if(!b.paid){if(b.id!=null)emit('c',b.id);b.paid=1;hook.hit(b,by)}
   const o=b.K;if(o.hyd&&!b.hy){b.hy=1;geysers.push({x:b.x,z:b.z,y:terrain(b.x,b.z),t:45});hook.sound('burst',b);kick(b,rr(-3,3),13,rr(-3,3),2)}
   if(o.rocket&&!b.rk){b.rk=1;b.fuse=3.2;hook.sound('fuse',b);b.awake=true}
   if(o.inf&&!b.fz){b.fz=4.2;b.awake=true;hook.sound('raspberry',b)}
@@ -129,7 +131,8 @@ export function charge(b,by){if(!b.paid){b.paid=1;hook.hit(b,by)}
   if((o.k=='bin'||o.k=='recyc')&&!b.sp){b.sp=1;for(let i=0;i<3;i++){const q=spawn(o.k=='bin'&&i<2?'bag':'can',b.x+rr(-.5,.5),b.z+rr(-.5,.5),0,b.y+.6);if(!q.dead){q.paid=1;kick(q,b.vx*.6+rr(-2,2),rr(2,5),b.vz*.6+rr(-2,2))}}}}
 function fracture(b,cols,n){hook.break(b);for(let i=0;i<n;i++)debris(b.x,b.y+rr(-.2,.2),b.z,b.vx*.5+rr(-3,3),rr(2,6),b.vz*.5+rr(-3,3),rr(.05,.14),pick(cols),3);puff(b.x,b.y,b.z,.5,4,'#f3ead8');remove(b)}
 
-export function explode(x,y,z,rad,pow){hook.sound('boom',{x,y,z});hook.shake(.9,x,z);puff(x,y+.4,z,1.6,16,'#fff3d8',6);puff(x,y+.6,z,1.1,9,'#ff9d3c',5);for(let i=0;i<24;i++)debris(x,y+.3,z,rr(-9,9),rr(4,13),rr(-9,9),rr(.06,.2),pick(['#2a2a2c','#8c2f25','#ffb03b','#d9d2c2']),3);
+const booms=[];
+export function explode(x,y,z,rad,pow){if(N.on){while(booms.length&&booms[0][2]<N.t-1.3)booms.shift();if(N.mute&&booms.some(q=>Math.hypot(q[0]-x,q[1]-z)<6))return;booms.push([x,z,N.t]);if(!N.nox)emit('x',+x.toFixed(1),+y.toFixed(1),+z.toFixed(1),rad,pow)}hook.sound('boom',{x,y,z});hook.shake(.9,x,z);puff(x,y+.4,z,1.6,16,'#fff3d8',6);puff(x,y+.6,z,1.1,9,'#ff9d3c',5);for(let i=0;i<24;i++)debris(x,y+.3,z,rr(-9,9),rr(4,13),rr(-9,9),rr(.06,.2),pick(['#2a2a2c','#8c2f25','#ffb03b','#d9d2c2']),3);
   near(x,z,rad,b=>{const dx=b.x-x,dz=b.z-z,d=Math.hypot(dx,dz)||.1;if(d<rad){const f=pow*(1-d/rad)/Math.max(.5,b.K.m*.35+.4);kick(b,dx/d*f,f*.75+2,dz/d*f,1);charge(b,'boom')}});
   fencesNear(x,z,rad*.7,f=>breakFence(f,(f.x-x)*1.4,(f.z-z)*1.4));
   for(const n of hook.npcs){const dx=n.x-x,dz=n.z-z,d=Math.hypot(dx,dz)||.1;if(d<rad+1)n.knock(dx/d*pow*.6,7,dz/d*pow*.6)}
@@ -139,7 +142,7 @@ export const SH={wcake:['#fff6ee','#f7d6e0','#e87a9c','#f2b8c8'],gnome:['#c5372c
 let _dt=0;
 export function stepBodies(dt,time,tornado){
   _dt=dt;
-  for(let bi=bodies.length-1;bi>=0;bi--){const b=bodies[bi];if(b.dead)continue;const o=b.K;
+  for(let bi=bodies.length-1;bi>=0;bi--){const b=bodies[bi];N.mute=N.on&&b.net?1:0;if(b.dead)continue;const o=b.K;
     if(o.auto&&!b.held&&!b.off&&upY(b)>.8){if(b.dir==null)b.dir=rr(0,6);b.dir+=Math.sin(time*.4+bi)*dt*.4;b.awake=true;b.st=0;b.q.setFromAxisAngle(UP,b.dir);const v=b.paid?5:1.1;b.vx=Math.sin(b.dir)*v;b.vz=Math.cos(b.dir)*v;b.wx=b.wy=b.wz=0;const q=roadDist2(b);if(terrain(b.x,b.z)<-.25||q)b.dir+=dt*3}
     if(b.al>0){b.al-=dt;b.awake=true}
     if(b.tip&&!b.fell){b.tv+=Math.sin(Math.min(1.4,b.ta+.15))*9*dt;b.ta=Math.min(1.5,b.ta+b.tv*dt);b.q.setFromAxisAngle(_a.set(0,0,-b.tip),b.ta);b.y=terrain(b.x,b.z)+Math.cos(b.ta)*o.hh+Math.sin(b.ta)*.48;b.x+=b.tip*Math.cos(b.ta)*b.tv*dt*.9;b.vx=b.vy=b.vz=b.wx=b.wy=b.wz=0;
@@ -180,6 +183,7 @@ export function stepBodies(dt,time,tornado){
     regrid(b);
     if(on&&Math.hypot(b.vx,b.vz)<.22&&w<.5&&!b.wt&&!(b.al>0)){b.st+=dt;if(b.st>.6){b.awake=false;b.vx=b.vy=b.vz=b.wx=b.wy=b.wz=0}}else b.st=0;
     write(b)}
+  N.mute=0;
   for(const g of geysers){g.t-=dt;if(g.t<0)continue;for(let i=0;i<3;i++)if(R()<dt*46)debris(g.x+rr(-.12,.12),g.y+.2,g.z+rr(-.12,.12),rr(-1.3,1.3),rr(12,16),rr(-1.3,1.3),rr(.08,.2),pick(['#bfe6f2','#e9fbff','#86c6dd']),1.5,1);
     near(g.x,g.z,1,b=>{if(Math.hypot(b.x-g.x,b.z-g.z)<1&&b.y<g.y+6){b.awake=true;b.vy+=70*dt;b.st=0}})}
 }
@@ -189,7 +193,7 @@ const roadDist2=b=>Math.abs(b.x-X0)<6||Math.abs(b.x-X1)<6||Math.abs(b.z-Z0)<6||M
 const FG=new Map(),FC=5;let fm;
 export function fencesNear(x,z,r,f){const a=Math.floor((x-r-1.3)/FC),b=Math.floor((x+r+1.3)/FC),c=Math.floor((z-r-1.3)/FC),d=Math.floor((z+r+1.3)/FC);for(let i=a;i<=b;i++)for(let j=c;j<=d;j++){const l=FG.get(i*4096+j);if(l)for(const p of l){if(p.off)continue;const dx=x-p.x,dz=z-p.z,n=dx*p.nx+dz*p.nz,t=dx*p.nz-dz*p.nx;if(Math.abs(n)<r+.06&&Math.abs(t)<p.w/2+r*.6)f(p,n,t)}}}
 export const fenceMesh=()=>fm;
-export function breakFence(p,vx,vz,few){if(p.off)return;p.off=1;_m.makeScale(0,0,0);fm.setMatrixAt(p.i,_m);fm.instanceMatrix.needsUpdate=true;const n=few?2:7;for(let i=0;i<n;i++){const t=(i/(n-1)-.5)*p.w;debris(p.x+p.nz*t,p.y+rr(.4,1.4),p.z-p.nx*t,vx*rr(.6,1.4)+rr(-1.5,1.5),rr(2,7),vz*rr(.6,1.4)+rr(-1.5,1.5),[.14,rr(.8,1.8),.03],pick(['#8f8574','#a1957f','#7c7364']),4)}puff(p.x,p.y+.7,p.z,.5,3,'#e9dfc8');hook.sound('crack',p,.8);hook.fence&&hook.fence(p)}
+export function breakFence(p,vx,vz,few){if(p.off)return;p.off=1;emit('f',p.i,Math.round(vx),Math.round(vz));_m.makeScale(0,0,0);fm.setMatrixAt(p.i,_m);fm.instanceMatrix.needsUpdate=true;if(few==9)return;const n=few?2:7;for(let i=0;i<n;i++){const t=(i/(n-1)-.5)*p.w;debris(p.x+p.nz*t,p.y+rr(.4,1.4),p.z-p.nx*t,vx*rr(.6,1.4)+rr(-1.5,1.5),rr(2,7),vz*rr(.6,1.4)+rr(-1.5,1.5),[.14,rr(.8,1.8),.03],pick(['#8f8574','#a1957f','#7c7364']),4)}puff(p.x,p.y+.7,p.z,.5,3,'#e9dfc8');hook.sound('crack',p,.8);hook.fence&&hook.fence(p)}
 export function buildFences(scene){
   const near2=(h,x,z,m)=>{for(const o of houses){if(o===h||Math.hypot(o.x-x,o.z-z)>o.rad+m)continue;const[a,b]=toLocal(o,x,z);for(const r of o.r)if(a>r[0]-m&&a<r[2]+m&&b>r[1]-m&&b<r[3]+m)return true}return false};
   const add=(h,ax,az,bx,bz)=>{const L=Math.hypot(bx-ax,bz-az),n=Math.max(1,Math.round(L/2.4)),w=L/n;for(let i=0;i<n;i++){const t=(i+.5)/n,[x,z]=toWorld(h,ax+(bx-ax)*t,az+(bz-az)*t);

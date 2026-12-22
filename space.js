@@ -1,4 +1,5 @@
 // SpaceRex: steal the rocket, fight aliens with lasers, land on the moon, come home the hard way.
+import {N} from './net.js';
 import {T,C,R,rr,pick,clamp,lerp,TX,houses,extraTrees,tex,LOW} from './gfx.js';
 import {prim as P,join as M,box,cyl,sph,cone,near,kick,charge,puff,debris,explode,spawn} from './props.js';
 import {shops} from './shops.js';
@@ -11,7 +12,7 @@ function shipGeo(L,r){const pr=[[0,L],[.18*r,L-.12*r],[.5*r,L-.8*r],[.8*r,L-1.9*
   for(let i=1;i<9;i++)parts.push(P(cyl(r*1.006,r*1.006,.05,30),'#9aa1a6',0,L*i/11,0));for(let i=0;i<3;i++)parts.push(P(cone(r*.3,r*.6,16),'#3a3f43',Math.cos(i*2.09)*r*.45,-r*.2,Math.sin(i*2.09)*r*.45));return M(...parts)}
 
 /* ---------- launch site (before the house index is built) ---------- */
-export function prepSpace(scene){const{x,z}=PAD;for(let i=extraTrees.length-1;i>=0;i--){const t=extraTrees[i];if(t[1]<-194&&t[2]>244&&t[2]<362)extraTrees.splice(i,1)}
+export function prepSpace(scene){scene0=scene;const{x,z}=PAD;for(let i=extraTrees.length-1;i>=0;i--){const t=extraTrees[i];if(t[1]<-194&&t[2]>244&&t[2]<362)extraTrees.splice(i,1)}
   const add=(e,m,a,b,c,S,big)=>{const q=new T.Mesh(e,m);q.position.set(a,b,c);q.castShadow=q.receiveShadow=true;scene.add(q);if(S)S.bits.push({e:q,big});return q};
   const con=std({color:'#8f8d88',map:TX.road,normalMap:TX.roadN,roughness:.9}),white=std({color:'#eceae4',roughness:.55}),dark=std({color:'#33383c',roughness:.5,metalness:.6}),glass=std({color:'#1c2c36',roughness:.05,envMapIntensity:1.3});
   const g=new T.PlaneGeometry(56,104),u=g.attributes.uv;for(let i=0;i<u.count;i++)u.setXY(i,u.getX(i)*7,u.getY(i)*13);g.rotateX(-Math.PI/2);const fl=add(g,con,x,.06,z+2);fl.castShadow=false;
@@ -27,10 +28,16 @@ export function prepSpace(scene){const{x,z}=PAD;for(let i=extraTrees.length-1;i>
   rocket=new T.Group();const b=new T.Mesh(M(P(cyl(2.35,2.35,22,30),'#cfd4d8',0,11,0),...[0,1,2,3].map(i=>P(box(.25,2.4,2.2),'#2b3034',Math.cos(i*1.571+.785)*2.8,20,Math.sin(i*1.571+.785)*2.8,0,-i*1.571-.785)),...Array.from({length:12},(_,i)=>P(cone(.42,.9,12),'#33383c',Math.cos(i*.5236)*1.6,-.35,Math.sin(i*.5236)*1.6)),P(cyl(2.4,2.4,.9,30),'#2b3034',0,21.7,0)),steel()),s=new T.Mesh(shipGeo(19,2.3),steel());s.position.y=22.3;for(const m of[b,s]){m.castShadow=m.receiveShadow=true;m.frustumCulled=false;rocket.add(m)}
   flame=new T.Mesh(new T.ConeGeometry(2,17,20,1,true).rotateX(Math.PI),new T.MeshBasicMaterial({color:new T.Color(4,1.9,.5),transparent:true,opacity:.75,depthWrite:false,side:T.DoubleSide,blending:T.AdditiveBlending}));flame.position.y=-8.6;flame.visible=false;rocket.add(flame);rocket.position.set(x,3.4,z);scene.add(rocket)}
 
+/* online: one rocket per player, parked around the pad. A friend's lifts off when they leave. */
+const SPOT=[[14,-2],[14,-18],[14,-34],[0,-32],[-14,-32],[-14,-16],[14,16]],fleet={};
+export function netRocket(k,state,dt){let o=fleet[k];if(state==null){if(o){scene0.remove(o.g);delete fleet[k]}return}if(!o){const used=new Set(Object.values(fleet).map(q=>q.i)),i=SPOT.findIndex((_,i)=>!used.has(i));if(i<0)return;const g=rocket.clone();g.visible=true;o=fleet[k]={g,i,x:PAD.x+SPOT[i][0],z:PAD.z+SPOT[i][1],y:0,v:0,t:0};g.scale.setScalar(.8);g.children[2].visible=false;g.position.set(o.x,.8,o.z);scene0.add(g)}
+  if(state==1){o.t+=dt;if(o.t>1.4&&o.y<50)puff(o.x+rr(-4,4),1.2,o.z+rr(-4,4),2,1,'#f2f2f0',9);if(o.t>3.6){if(!o.go){o.go=1;X.sfx('boom',o)}o.v+=dt*(5+o.v*.5);o.y+=o.v*dt;o.g.children[2].visible=true;o.g.children[2].scale.set(rr(.85,1.15),rr(.8,1.25),1)}o.g.visible=o.y<420}else if(state==2)o.g.visible=false;else if(o.t||!o.g.visible){o.t=o.y=o.v=o.go=0;o.g.visible=true;o.g.children[2].visible=false}o.g.position.set(o.x,.8+o.y,o.z)}
+const nearFleet=D=>Object.values(fleet).find(o=>o.g.visible&&!o.y&&HP(D.x-o.x,D.z-o.z)<6.5&&D.y<9);let scene0;
+
 /* ---------- stealing it ---------- */
-export function boardRocket(D){if(space.launch||!rocket.visible||HP(D.x-PAD.x,D.z-PAD.z)>8.5||D.y>9)return false;if(D.rage>0){X.hint('Too big for the cockpit');return true}
+export function boardRocket(D){if(space.launch||!rocket.visible||(HP(D.x-PAD.x,D.z-PAD.z)>8.5||D.y>9)&&!nearFleet(D))return false;if(D.rage>0){X.hint('Too big for the cockpit');return true}
   space.launch={t:0,n:4,y:0,v:0};for(const p of X.P){Object.assign(p.D,{hk:null,flop:0,hold:null,chute:0,rag:0,vx:0,vy:0,vz:0,x:PAD.x+(p.i?1.6:-1.6),z:PAD.z-1,y:0});p.dog.root.visible=false}X.sfx('metal');X.banner('Rocket hijacked. Good boy.','task');X.fine(250000,'Rocket borrowed');X.task('space');return true}
-export function stepWorld(dt){for(const p of X.P){const D=p.D,d=HP(D.x-PAD.x,D.z-PAD.z);if(!space.launch&&rocket.visible&&d<5.2&&D.y<30){const k=5.2/(d||1);D.x=PAD.x+(D.x-PAD.x)*k;D.z=PAD.z+(D.z-PAD.z)*k}}
+export function stepWorld(dt){for(const p of X.P){for(const k in fleet){const o=fleet[k],D=p.D,d=HP(D.x-o.x,D.z-o.z);if(o.g.visible&&o.y<20&&d<3.2&&D.y<24&&!space.launch){D.x=o.x+(D.x-o.x)/(d||1)*3.2;D.z=o.z+(D.z-o.z)/(d||1)*3.2}}const D=p.D,d=HP(D.x-PAD.x,D.z-PAD.z);if(!space.launch&&rocket.visible&&d<5.2&&D.y<30){const k=5.2/(d||1);D.x=PAD.x+(D.x-PAD.x)*k;D.z=PAD.z+(D.z-PAD.z)*k}}
   if(ready>0&&(ready-=dt)<=0){rocket.visible=true;rocket.position.set(PAD.x,3.4,PAD.z)}
   const L=space.launch;if(!L)return;L.t+=dt;const c=4-Math.floor(L.t);if(c<L.n&&c>=1){L.n=c;X.banner(String(c),'rage');X.sfx('tickT')}
   if(L.t>1.4)puff(PAD.x+rr(-4,4),1.2,PAD.z+rr(-4,4),1.6,1,'#f2f2f0',9);
