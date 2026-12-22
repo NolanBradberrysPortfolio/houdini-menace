@@ -188,7 +188,8 @@ const roadDist2=b=>Math.abs(b.x-X0)<6||Math.abs(b.x-X1)<6||Math.abs(b.z-Z0)<6||M
 /* ---------- fences ---------- */
 const FG=new Map(),FC=5;let fm;
 export function fencesNear(x,z,r,f){const a=Math.floor((x-r-1.3)/FC),b=Math.floor((x+r+1.3)/FC),c=Math.floor((z-r-1.3)/FC),d=Math.floor((z+r+1.3)/FC);for(let i=a;i<=b;i++)for(let j=c;j<=d;j++){const l=FG.get(i*4096+j);if(l)for(const p of l){if(p.off)continue;const dx=x-p.x,dz=z-p.z,n=dx*p.nx+dz*p.nz,t=dx*p.nz-dz*p.nx;if(Math.abs(n)<r+.06&&Math.abs(t)<p.w/2+r*.6)f(p,n,t)}}}
-export function breakFence(p,vx,vz){if(p.off)return;p.off=1;_m.makeScale(0,0,0);fm.setMatrixAt(p.i,_m);fm.instanceMatrix.needsUpdate=true;const n=7;for(let i=0;i<n;i++){const t=(i/(n-1)-.5)*p.w;debris(p.x+p.nz*t,p.y+rr(.4,1.4),p.z-p.nx*t,vx*rr(.6,1.4)+rr(-1.5,1.5),rr(2,7),vz*rr(.6,1.4)+rr(-1.5,1.5),[.14,rr(.8,1.8),.03],pick(['#8f8574','#a1957f','#7c7364']),4)}puff(p.x,p.y+.7,p.z,.5,3,'#e9dfc8');hook.sound('crack',p,.8);hook.fence&&hook.fence(p)}
+export const fenceMesh=()=>fm;
+export function breakFence(p,vx,vz,few){if(p.off)return;p.off=1;_m.makeScale(0,0,0);fm.setMatrixAt(p.i,_m);fm.instanceMatrix.needsUpdate=true;const n=few?2:7;for(let i=0;i<n;i++){const t=(i/(n-1)-.5)*p.w;debris(p.x+p.nz*t,p.y+rr(.4,1.4),p.z-p.nx*t,vx*rr(.6,1.4)+rr(-1.5,1.5),rr(2,7),vz*rr(.6,1.4)+rr(-1.5,1.5),[.14,rr(.8,1.8),.03],pick(['#8f8574','#a1957f','#7c7364']),4)}puff(p.x,p.y+.7,p.z,.5,3,'#e9dfc8');hook.sound('crack',p,.8);hook.fence&&hook.fence(p)}
 export function buildFences(scene){
   const near2=(h,x,z,m)=>{for(const o of houses){if(o===h||Math.hypot(o.x-x,o.z-z)>o.rad+m)continue;const[a,b]=toLocal(o,x,z);for(const r of o.r)if(a>r[0]-m&&a<r[2]+m&&b>r[1]-m&&b<r[3]+m)return true}return false};
   const add=(h,ax,az,bx,bz)=>{const L=Math.hypot(bx-ax,bz-az),n=Math.max(1,Math.round(L/2.4)),w=L/n;for(let i=0;i<n;i++){const t=(i+.5)/n,[x,z]=toWorld(h,ax+(bx-ax)*t,az+(bz-az)*t);

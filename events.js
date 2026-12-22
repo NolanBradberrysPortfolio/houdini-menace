@@ -72,6 +72,8 @@ export function playerTrain(p,dt){const D=p.D,r=.4*D.scale;for(const c of cars){
     if(D.rage>0){if(!off&&c.st=='rail'){derail(c.i);X.shake(1)}else if(off&&!(c.kt>X.time())){c.kt=X.time()+.6;c.vx=Math.sin(D.yaw)*19;c.vz=Math.cos(D.yaw)*19;c.vy=9;c.rest=0;X.sfx('metal',c)}return}
     if(D.y>=top-.75&&D.vy<=.5){D.y=top;D.vy=0;D.ground=true;D.jumps=0;D.x+=c.dx;D.z+=c.dz;D.riding=X.time();return}
     if(D.y<top-.4){const s=a>=0?1:-1,q=HW+r-Math.abs(a);D.x+=Math.cos(c.yaw)*s*q;D.z-=Math.sin(c.yaw)*s*q;if(!off&&!(D.bonkT>X.time())){D.bonkT=X.time()+1.2;D.vx=Math.cos(c.yaw)*s*12+Math.sin(c.yaw)*8;D.vz=-Math.sin(c.yaw)*s*12+Math.cos(c.yaw)*8;D.vy=9;D.ground=false;X.sfx('bonk');X.sfx('metal');X.shake(.7);puff(D.x,D.y+1,D.z,.4,6,'#fff');X.fine(80,'Lost to a train')}}}}
+export const allCars=cars;
+export function takeCar(c){if(!c.g.visible||c.st=='ball')return null;if(c.st=='rail')derail(c.i);const m=c.g.clone();m.position.set(0,0,0);m.rotation.set(0,c.yaw,0);m.visible=true;c.st='ball';c.g.visible=false;X.fine(40000,'Train car, off the rails for good');X.sfx('metal',c);return{m:new T.Group().add(m),x:c.x,z:c.z,rad:5.2,h:3.6}}
 export const trainCars=()=>tr.on?cars.filter(c=>c.g.visible&&c.st=='rail'):[];
 
 /* ---------- sparks (fireworks) ---------- */
