@@ -1,6 +1,6 @@
 // Goat-game antics: IAH (International Airport for Hounds) and its planes, the jetpack, Bark-ee's gas station, and silly powers.
 import {N,emit,quiet} from './net.js';
-import {T,C,R,rr,pick,clamp,lerp,TX,houses,insideHouse,roofAt,terrain,tex,LOW} from './gfx.js';
+import {X0,T,C,R,rr,pick,clamp,lerp,TX,houses,insideHouse,roofAt,terrain,tex,LOW} from './gfx.js';
 import {prim as P,join as M,box,cyl,sph,cone,spawn,near,kick,charge,puff,debris,explode,fencesNear,breakFence} from './props.js';
 import {shops} from './shops.js';
 let X;const std=o=>new T.MeshStandardMaterial(o),HP=Math.hypot;
@@ -45,10 +45,10 @@ function crash(o,h){if(o.st=='gone')return;leave(o);emit('PC',planes.indexOf(o),
   for(const m of[...o.g.children]){const w=new T.Group();m.getWorldPosition(w.position);w.quaternion.copy(o.g.quaternion);o.g.remove(m);m.position.set(0,0,0);w.add(m);X.scene.add(w);X.fly({g:w,vx:vx*rr(.1,.5)+rr(-9,9),vy:rr(9,19),vz:vz*rr(.1,.5)+rr(-9,9),wx:rr(-4,4),wy:rr(-3,3),wz:rr(-4,4),t:rr(6,10),r:1,big:1})}X.scene.remove(o.g)}
 export function stepFly(p,dt){const D=p.D,o=D.fly,i=p.inp;const gy=Math.max(terrain(o.x,o.z),0)+GY,air=o.y>gy+.1;o.v=lerp(o.v,i.run?52:36,Math.min(1,dt*(air?.7:.42)));const can=air||o.v>15,up=can?-i.y*.62:0;o.pitch=lerp(o.pitch,up,Math.min(1,dt*2.4));o.roll=lerp(o.roll,air?i.x*.85:0,Math.min(1,dt*3));o.yaw-=i.x*dt*(air?.95:.8*Math.min(1,o.v/8));
   // stay over the map
-  const m=20;if(o.x<-420+m||o.x>312-m||o.z<-372+m||o.z>530-m){const w=Math.atan2(25-o.x,80-o.z),e=Math.atan2(Math.sin(w-o.yaw),Math.cos(w-o.yaw));if(air)o.yaw+=clamp(e,-1,1)*dt*2.6}
+  const m=20;if(o.x<X0+m||o.x>312-m||o.z<-372+m||o.z>530-m){const w=Math.atan2(25-o.x,80-o.z),e=Math.atan2(Math.sin(w-o.yaw),Math.cos(w-o.yaw));if(air)o.yaw+=clamp(e,-1,1)*dt*2.6}
   if(p.tap.jump&&(air||o.v>4)){const q=o;leave(o);q.st='ghost';q.vy=0;X.sfx('pop');return}if(p.tap.jump||p.tap.grab&&o.v<3){leave(o);o.st='park';emit('PK',planes.indexOf(o),+o.x.toFixed(1),+o.z.toFixed(1),+o.yaw.toFixed(2));return}
   fly(o,dt);if(D.fly){D.x=o.x+Math.sin(o.yaw)*2.6;D.z=o.z+Math.cos(o.yaw)*2.6;D.y=o.y+1.2+Math.sin(o.pitch)*2.6;D.yaw=o.yaw;D.vx=D.vz=D.vy=0;D.ground=true;D.swim=false;if(o.y>9&&!o.up){o.up=1;X.task('fly')}}}
-function fly(o,dt){const s=Math.sin(o.yaw),c=Math.cos(o.yaw),cp=Math.cos(o.pitch),gy=Math.max(terrain(o.x,o.z),0)+GY;let vy=Math.sin(o.pitch)*o.v-(o.v<17?6:0);if(o.st=='ghost'){o.pitch=lerp(o.pitch,-.34,dt*.5);o.roll=lerp(o.roll,.5,dt*.25)}o.x=clamp(o.x+s*cp*o.v*dt,-414,306);o.z=clamp(o.z+c*cp*o.v*dt,-366,524);o.y=Math.min(78,o.y+vy*dt);
+function fly(o,dt){const s=Math.sin(o.yaw),c=Math.cos(o.yaw),cp=Math.cos(o.pitch),gy=Math.max(terrain(o.x,o.z),0)+GY;let vy=Math.sin(o.pitch)*o.v-(o.v<17?6:0);if(o.st=='ghost'){o.pitch=lerp(o.pitch,-.34,dt*.5);o.roll=lerp(o.roll,.5,dt*.25)}o.x=clamp(o.x+s*cp*o.v*dt,X0+6,306);o.z=clamp(o.z+c*cp*o.v*dt,-366,524);o.y=Math.min(78,o.y+vy*dt);
   if(o.y<gy){if(vy<-9||Math.abs(o.roll)>.65||o.st=='ghost')return crash(o);o.y=gy;o.pitch=Math.max(0,o.pitch);o.roll*=.8}
   for(const[f,w]of[[7,0],[0,0],[-1,6.5],[-1,-6.5]]){const x=o.x+s*f-c*w,z=o.z+c*f+s*w,h=insideHouse(x,z);if(h&&o.y-1.1<Math.max(roofAt(x,z,999),3))return crash(o,h)}
   if(o.y<8){near(o.x,o.z,7,b=>{if(!b.held&&HP(b.x-o.x,b.z-o.z)<6&&Math.abs(b.y-o.y)<2.6&&o.v>6){b.drv=null;kick(b,s*o.v*.6+rr(-4,4),rr(5,10)/Math.sqrt(b.K.m+.4),c*o.v*.6+rr(-4,4));charge(b,'plane')}});if(o.y<4)fencesNear(o.x,o.z,5,f=>breakFence(f,s*12,c*12));for(const n of X.npcs)if(!n.down&&!n.away&&o.y<5&&HP(n.x-o.x,n.z-o.z)<4)n.knock(s*12,9,c*12)}

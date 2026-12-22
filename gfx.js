@@ -3,7 +3,7 @@ import * as T from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import W from './world.js';
 import WWD from './waterway_data.js';
-export const [,Z0,X1]=W.bounds,X0=-420,Z1=530;   // the Waterway sits south of the neighborhood
+export const [,Z0,X1]=W.bounds,Z1=530;export let X0=-420;const TX0=-420;   // the Waterway sits south of the neighborhood
 export function rng(s){return()=>{s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
 let rs=77;export const reseed=s=>{rs=s};   // same layout on every device, so online players share one world
 export const R=()=>{rs|=0;rs=rs+0x6D2B79F5|0;let t=Math.imul(rs^rs>>>15,1|rs);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296},rr=(a,b)=>a+(b-a)*R(),pick=a=>a[R()*a.length|0];
@@ -40,9 +40,9 @@ export function segDist(x,z,l){
   for(let i=0;i<l.length-1;i++){const[ax,az]=l[i],dx=l[i+1][0]-ax,dz=l[i+1][1]-az,t=clamp(((x-ax)*dx+(z-az)*dz)/(dx*dx+dz*dz||1),0,1),px=ax+dx*t,pz=az+dz*t,d=Math.hypot(x-px,z-pz);if(d<b){b=d;bx=px;bz=pz;bi=i}}
   return[b,bx,bz,bi]}
 export function inPoly(x,z,P){let c=false;for(let i=0,j=P.length-1;i<P.length;j=i++){const a=P[i],b=P[j];if((a[1]>z)!=(b[1]>z)&&x<(b[0]-a[0])*(z-a[1])/(b[1]-a[1])+a[0])c=!c}return c}
-const GS=2,NX=((X1-X0)/GS|0)+1,NZ=((Z1-Z0)/GS|0)+1,HM=new Float32Array(NX*NZ),WM=new Float32Array(NX*NZ).fill(-99),BAY=-3.1,LAKE=-.45;
+const GS=2,NX=((X1-TX0)/GS|0)+1,NZ=((Z1-Z0)/GS|0)+1,HM=new Float32Array(NX*NZ),WM=new Float32Array(NX*NZ).fill(-99),BAY=-3.1,LAKE=-.45;
 for(let j=0;j<NZ;j++)for(let i=0;i<NX;i++){
-  const x=X0+i*GS,z=Z0+j*GS,k=j*NX+i,d=segDist(x,z,W.bayou)[0];
+  const x=TX0+i*GS,z=Z0+j*GS,k=j*NX+i,d=segDist(x,z,W.bayou)[0];
   if(d<24){HM[k]=-4.4*sst(19,5,d);if(d<15)WM[k]=BAY}
   else for(const P of W.water){const s=segDist(x,z,[...P,P[0]])[0];if(inPoly(x,z,P)){HM[k]=-.3-1.9*sst(0,6,s);WM[k]=LAKE}else if(s<5){HM[k]=-.35*sst(4,0,s);if(s<3.2)WM[k]=LAKE}}}
 // canal: a fine yes/no grid so the banks are vertical
@@ -51,11 +51,13 @@ const KX=Math.min(...WWD.outer.map(p=>p[0]))-1,KZ=Math.min(...WWD.outer.map(p=>p
 for(let j=0;j<KH;j++){const z=KZ+j/2+.25;for(const[P,v]of[[WWD.outer,1],...WWD.inner.map(q=>[q,0])]){const c=[];for(let i=0,k=P.length-1;i<P.length;k=i++){const a=P[i],b=P[k];if((a[1]>z)!=(b[1]>z))c.push((b[0]-a[0])*(z-a[1])/(b[1]-a[1])+a[0])}c.sort((a,b)=>a-b);for(let q=0;q<c.length-1;q+=2)for(let i=Math.max(0,Math.ceil((c[q]-KX)*2-.5));i<=Math.min(KW-1,(c[q+1]-KX)*2-.5);i++)KM[j*KW+i]=v}}
 export const inCanal=(x,z)=>{const i=(x-KX)*2|0,j=(z-KZ)*2|0;return z>KZ&&x>KX&&i<KW&&j<KH&&KM[j*KW+i]===1};
 export function nearCanal(x,z,r){if(z<KZ-r||z>KZ+KH/2+r)return false;if(inCanal(x,z))return true;for(let k=0;k<12;k++)if(inCanal(x+Math.cos(k*.5236)*r,z+Math.sin(k*.5236)*r)||inCanal(x+Math.cos(k*.5236)*r*.5,z+Math.sin(k*.5236)*r*.5))return true;return false}
-export function bridgeAt(x,z,y){let b=-99;for(const B of bridges){if(B.down)continue;const dx=x-B.cx,dz=z-B.cz,u=dx*B.ux+dz*B.uz;if(Math.abs(u)>B.L/2+.3)continue;const v=dx*B.uz-dz*B.ux;if(Math.abs(v)>B.w/2+.1)continue;const h=.2+B.arch*Math.max(0,1-(2*u/B.L)**2);if(h<=y&&h>b)b=h}return b}
-export function terrain(x,z){if(z>KZ&&inCanal(x,z))return-2.3;
-  const a=clamp((x-X0)/GS,0,NX-1.001),b=clamp((z-Z0)/GS,0,NZ-1.001),i=a|0,j=b|0,u=a-i,v=b-j,k=j*NX+i;
+export function bridgeAt(x,z,y){let b=-99;for(const B of bridges){if(B.down)continue;const dx=x-B.cx,dz=z-B.cz,u=dx*B.ux+dz*B.uz;if(Math.abs(u)>B.L/2+.3)continue;const v=dx*B.uz-dz*B.ux;if(Math.abs(v)>B.w/2+.1)continue;const h=.2+B.arch*(B.pier?Math.min(1,(u+B.L/2)/16):Math.max(0,1-(2*u/B.L)**2));if(h<=y&&h>b)b=h}return b}
+/* California joins on at the west edge: its own ground and sea */
+let west=null;export function extendWest(x0,edge,t,w){X0=x0;west={edge,t,w}}
+export function terrain(x,z){if(west&&x<west.edge)return west.t(x,z);if(z>KZ&&inCanal(x,z))return-2.3;
+  const a=clamp((x-TX0)/GS,0,NX-1.001),b=clamp((z-Z0)/GS,0,NZ-1.001),i=a|0,j=b|0,u=a-i,v=b-j,k=j*NX+i;
   return(HM[k]*(1-u)+HM[k+1]*u)*(1-v)+(HM[k+NX]*(1-u)+HM[k+NX+1]*u)*v}
-export function waterAt(x,z){if(z>KZ&&inCanal(x,z))return CANAL_Y;return WM[clamp(Math.round((z-Z0)/GS),0,NZ-1)*NX+clamp(Math.round((x-X0)/GS),0,NX-1)]}
+export function waterAt(x,z){if(west&&x<west.edge)return west.w(x,z);if(z>KZ&&inCanal(x,z))return CANAL_Y;return WM[clamp(Math.round((z-Z0)/GS),0,NZ-1)*NX+clamp(Math.round((x-TX0)/GS),0,NX-1)]}
 export function roadDist(x,z){let b=[1e9];for(const r of W.roads){const d=segDist(x,z,r.p);if(d[0]<b[0]){b=d;b.r=r}}return b}
 
 /* ---------- batching: one mesh per material per map tile ---------- */
@@ -71,8 +73,9 @@ export const MAT={
   road:L({map:TX.road,normalMap:TX.roadN,normalScale:NS(.55),roughness:.88,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}),
   trim:L({map:TX.trim,roughness:1,roughnessMap:TX.trimR,envMapIntensity:1.5,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1})};
 for(const k in MAT)if(k!='road')clip(MAT[k]);
+export const addMat=(k,o)=>{MAT[k]=clip(L(o))};
 const geo=o=>{const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(o.p,3));g.setAttribute('normal',new T.Float32BufferAttribute(o.n,3));g.setAttribute('uv',new T.Float32BufferAttribute(o.u,2));g.setAttribute('color',new T.Float32BufferAttribute(o.c,3));return g};
-class Batch{
+export class Batch{
   constructor(){this.t={}}
   quad(mat,p,uv,c){
     const k=mat+'|'+Math.floor(p[0][0]/TILE)+'|'+Math.floor(p[0][2]/TILE),b=this.t[k]||(this.t[k]={mat,p:[],n:[],u:[],c:[]}),s=b.p.length/3;
@@ -80,7 +83,7 @@ class Batch{
     let nx=ay*bz-az*by,ny=az*bx-ax*bz,nz=ax*by-ay*bx;const l=Math.hypot(nx,ny,nz)||1;
     for(const i of p.length==4?[0,1,2,0,2,3]:[0,1,2]){b.p.push(...p[i]);b.n.push(nx/l,ny/l,nz/l);b.u.push(...uv[i]);b.c.push(c.r,c.g,c.b)}
     return{b,s,n:b.p.length/3-s}}
-  build(scene){for(const k in this.t){const b=this.t[k],g=geo(b);g.computeBoundingSphere();const m=b.mesh=new T.Mesh(g,MAT[b.mat]);m.receiveShadow=true;m.castShadow=b.mat!='road'&&b.mat!='trim';m.matrixAutoUpdate=false;scene.add(m)}}}
+  build(scene){for(const k in this.t){const b=this.t[k],g=geo(b);g.computeBoundingSphere();const m=b.mesh=new T.Mesh(g,MAT[b.mat]);m.receiveShadow=true;m.castShadow=b.mat!='road'&&b.mat!='trim'&&b.mat!='front';m.matrixAutoUpdate=false;scene.add(m)}}}
 // Removes recorded pieces from their tiles and returns them as a loose group, so they can fly away.
 export function cut(pieces,ox,oy,oz){
   const out={},r=new T.Group();
@@ -102,8 +105,8 @@ function groundMat(){const m=new T.MeshStandardMaterial({map:TX.grass,normalMap:
 export function buildWorld(scene){
   const B=new Batch(),white=C('#fff');
   { // ground mesh, tinted by soft light patches and by bayou mud
-    const st=LOW?4:3,nx=Math.ceil((X1-X0+240)/st),nz=Math.ceil((Z1-Z0+240)/st),p=[],u=[],c=[],ix=[],g=new T.BufferGeometry(),col=new T.Color(),mud=C('#8a7450'),dk=C('#c9d6b4');
-    for(let j=0;j<=nz;j++)for(let i=0;i<=nx;i++){const x=X0-120+i*st,z=Z0-120+j*st,h=z>KZ-6&&nearCanal(x,z,3.4)?-3:terrain(clamp(x,X0,X1),clamp(z,Z0,Z1));p.push(x,h,z);u.push(x/2.6,z/2.6);
+    const st=LOW?4:3,nx=Math.ceil((X1-X0+132)/st),nz=Math.ceil((Z1-Z0+240)/st),p=[],u=[],c=[],ix=[],g=new T.BufferGeometry(),col=new T.Color(),mud=C('#8a7450'),dk=C('#c9d6b4');
+    for(let j=0;j<=nz;j++)for(let i=0;i<=nx;i++){const x=X0-12+i*st,z=Z0-120+j*st,h=z>KZ-6&&nearCanal(x,z,3.4)?-3:terrain(clamp(x,X0,X1),clamp(z,Z0,Z1));p.push(x,h,z);u.push(x/2.6,z/2.6);
       col.copy(white).lerp(dk,.5+.5*Math.sin(x*.05+Math.sin(z*.07)*2));if(h<-.5)col.lerp(mud,sst(-.5,-2.6,h)*.85);c.push(col.r,col.g,col.b)}
     for(let j=0;j<nz;j++)for(let i=0;i<nx;i++){const a=j*(nx+1)+i;ix.push(a,a+nx+1,a+1,a+1,a+nx+1,a+nx+2)}
     g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setAttribute('uv',new T.Float32BufferAttribute(u,2));g.setAttribute('color',new T.Float32BufferAttribute(c,3));g.setIndex(ix);g.computeVertexNormals();
@@ -162,7 +165,8 @@ export function buildWorld(scene){
 
 /* ---------- house lookup and collision ---------- */
 const HG={},HC=30,NONE=[];
-export function indexHouses(){for(const h of houses){const a=h.rad+2;for(let i=Math.floor((h.x-a)/HC);i<=Math.floor((h.x+a)/HC);i++)for(let j=Math.floor((h.z-a)/HC);j<=Math.floor((h.z+a)/HC);j++)(HG[i+','+j]=HG[i+','+j]||[]).push(h)}}
+export function indexHouses(){houses.forEach(indexHouse)}
+export function indexHouse(h){{const a=h.rad+2;for(let i=Math.floor((h.x-a)/HC);i<=Math.floor((h.x+a)/HC);i++)for(let j=Math.floor((h.z-a)/HC);j<=Math.floor((h.z+a)/HC);j++)(HG[i+','+j]=HG[i+','+j]||[]).push(h)}}
 export const housesAt=(x,z)=>HG[Math.floor(x/HC)+','+Math.floor(z/HC)]||NONE;
 export function roofAt(x,z,y){let b=z>200||x<-150?bridgeAt(x,z,y):-99;for(const h of housesAt(x,z)){if(h.hp<=0)continue;const[lx,lz]=toLocal(h,x,z);for(const p of h.parts){const r=p.r,d=Math.min(lx-r[0],r[2]-lx,lz-r[1],r[3]-lz)+(p.flat?0:OV);if(d>0){const t=p.flat?p.H:p.H-OV*PITCH+d*PITCH;if(t<=y&&t>b)b=t}}}return b}
 export function insideHouse(x,z,m=0){for(const h of housesAt(x,z)){if(h.hp<=0)continue;const[a,b]=toLocal(h,x,z);for(const p of h.parts)if(!p.open&&a>p.r[0]-m&&a<p.r[2]+m&&b>p.r[1]-m&&b<p.r[3]+m)return h}return null}
@@ -242,8 +246,8 @@ export function lawn(scene,N){
   for(let i=0;i<12;i++){const a=rr(0,6.28),c=Math.cos(a)*.0085,s=Math.sin(a)*.0085,ox=rr(-.16,.16),oz=rr(-.16,.16),h=rr(.05,.125),bx=rr(-.07,.07),bz=rr(-.07,.07);for(const[t,y]of[[-1,0],[1,0],[0,1]]){p.push(ox+c*t+bx*y,y*h,oz+s*t+bz*y);n.push(0,1,0)}}
   g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setAttribute('normal',new T.Float32BufferAttribute(n,3));
   // mask of where lawn may grow
-  const K=1024,c=document.createElement('canvas');c.width=K;c.height=Math.round(K*(Z1-Z0)/(X1-X0));
-  const x=c.getContext('2d'),kx=K/(X1-X0),kz=c.height/(Z1-Z0),fx=v=>(v-X0)*kx,fz=v=>(v-Z0)*kz;x.fillStyle='#fff';x.fillRect(0,0,K,c.height);x.strokeStyle=x.fillStyle='#000';x.lineJoin=x.lineCap='round';
+  const K=1024,c=document.createElement('canvas');c.width=K;c.height=Math.round(K*(Z1-Z0)/(X1-TX0));
+  const x=c.getContext('2d'),kx=K/(X1-TX0),kz=c.height/(Z1-Z0),fx=v=>(v-TX0)*kx,fz=v=>(v-Z0)*kz;x.fillStyle='#fff';x.fillRect(0,0,K,c.height);x.strokeStyle=x.fillStyle='#000';x.lineJoin=x.lineCap='round';
   const path=P=>{x.beginPath();P.forEach((q,i)=>x[i?'lineTo':'moveTo'](fx(q[0]),fz(q[1])))},line=(P,w)=>{path(P);x.lineWidth=w*kx;x.stroke()},disc=(q,r)=>{x.beginPath();x.arc(fx(q[0]),fz(q[1]),r*kx,0,7);x.fill()};
   for(const r of W.roads){line(r.p,9.2);if(r.bulb)disc(r.bulb,11.6)}line(W.bayou,40);for(const P of W.water){line([...P,P[0]],9);path(P);x.fill()}
   const poly=(h,a,b,q,d)=>{path([[a,b],[q,b],[q,d],[a,d]].map(e=>toWorld(h,...e)));x.fill()};for(const h of houses)for(const r of h.r)poly(h,r[0]-.3,r[1]-.3,r[2]+.3,r[3]+.3);for(const[h,gx,gz,l]of drives)poly(h,gx-3,gz,gx+3,gz+l);for(const q of pools)disc(q,5.5);for(const q of zones)x.fillRect(fx(q[0]),fz(q[1]),(q[2]-q[0])*kx,(q[3]-q[1])*kz);line(RAIL,4.8);for(const r of WWD.roads)line(r,9.4);for(const b of WWD.buildings){path(b.p);x.fill();line([...b.p,b.p[0]],3)}for(const q of[WWD.outer,...WWD.inner]){path(q);if(q==WWD.outer)x.fill()}for(const q of WWD.inner){x.fillStyle='#fff';path(q);x.fill();x.fillStyle='#000'}for(const q of[WWD.outer,...WWD.inner])line([...q,q[0]],13.6);x.fillRect(fx(68),fz(324),68*kx,60*kz);x.fillRect(fx(34),fz(330),34*kx,18*kz);x.fillRect(fx(272),fz(198),24*kx,328*kz);x.fillRect(fx(216),fz(290),58*kx,122*kz);x.fillRect(fx(-12),fz(216),28*kx,20*kz);x.fillRect(fx(-257),fz(249),58*kx,106*kz);x.fillRect(fx(44),fz(346),24*kx,28*kz);
@@ -252,7 +256,7 @@ export function lawn(scene,N){
   m.onBeforeCompile=s=>{Object.assign(s.uniforms,u,{uT:uTime});
     s.vertexShader='uniform vec3 uP;uniform sampler2D uM;uniform float uT;varying float vY;varying float vR;\n'+s.vertexShader.replace('#include <begin_vertex>',`vec3 transformed=position;
       const float S=${S}.;vec2 b=instanceMatrix[3].xz,w=mod(b-uP.xz+S*.5,S)-S*.5,q=w+uP.xz;vR=fract(sin(dot(b,vec2(12.9,78.2)))*43758.5);
-      float k=step(.6,texture2D(uM,(q-vec2(${X0}.,${Z0}.))/vec2(${X1-X0}.,${Z1-Z0}.)).r)*(1.-smoothstep(S*.34,S*.5,length(w)));
+      float k=step(.6,texture2D(uM,(q-vec2(${TX0}.,${Z0}.))/vec2(${X1-TX0}.,${Z1-Z0}.)).r)*step(${TX0}.,q.x)*(1.-smoothstep(S*.34,S*.5,length(w)));
       float press=uP.y<.6?smoothstep(.7,.1,length(w)):0.;transformed*=k*(.7+vR*.9);transformed.y*=1.-press*.8;transformed.x+=sin(uT*2.+q.x*.5+q.y*.3)*.2*position.y*k;transformed.xz+=q-b;vY=position.y*8.;`);
     s.fragmentShader='varying float vY;varying float vR;\n'+s.fragmentShader.replace('#include <normal_fragment_begin>',UPN).replace('#include <color_fragment>','diffuseColor.rgb=mix(vec3(.07,.11,.028),mix(vec3(.24,.33,.08),vec3(.46,.45,.19),vR*vR),clamp(vY,0.,1.));')};
   const M=new T.InstancedMesh(g,m,N),e=new T.Matrix4();for(let i=0;i<N;i++)M.setMatrixAt(i,e.makeTranslation(rr(0,S),0,rr(0,S)));M.frustumCulled=false;M.receiveShadow=true;scene.add(M);return{mesh:M,u}}

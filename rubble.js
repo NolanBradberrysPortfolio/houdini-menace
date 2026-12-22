@@ -21,7 +21,7 @@ const shade=c=>_c.set(c).multiplyScalar(rr(.78,1.08)).getHex();
 const jobs=[],smolder=[];
 export function demolish(h,hit){const col='#'+h.tint.getHexString(),rc='#'+h.roofC.getHexString();let glass=0;
   h.parts.forEach(p=>{for(const q of [...p.walls,...p.roof]){if(q.gone)continue;const P=q.b.p,s=q.s*3,v=i=>new T.Vector3(P[s+i*3],P[s+i*3+1],P[s+i*3+2]),A=v(0),B=v(1),Cc=v(2),D=q.n>3?v(5):v(2).clone(),k=q.b.mat,vc=_c.setRGB(q.b.c[s],q.b.c[s+1],q.b.c[s+2]).getHex();
-      if(k=='trim'){if(glass++<16){const x=(A.x+Cc.x)/2,y=(A.y+Cc.y)/2,z=(A.z+Cc.z)/2,d=HP(x-hit.x,z-hit.z);jobs.push([d/34,()=>{for(let i=0;i<5;i++)debris(x+rr(-.6,.6),y+rr(-.5,.5),z+rr(-.6,.6),hit.vx*rr(1,7)+rr(-3,3),rr(1,5),hit.vz*rr(1,7)+rr(-3,3),[rr(.05,.2),rr(.05,.24),.02],pick(['#d8eef4','#f3efe4','#9fc4d2']),2.4);X.sfx('glass',{x,z},.6)}])}}
+      if(k=='trim'||k=='front'){if(glass++<16){const x=(A.x+Cc.x)/2,y=(A.y+Cc.y)/2,z=(A.z+Cc.z)/2,d=HP(x-hit.x,z-hit.z);jobs.push([d/34,()=>{for(let i=0;i<5;i++)debris(x+rr(-.6,.6),y+rr(-.5,.5),z+rr(-.6,.6),hit.vx*rr(1,7)+rr(-3,3),rr(1,5),hit.vz*rr(1,7)+rr(-3,3),[rr(.05,.2),rr(.05,.24),.02],pick(['#d8eef4','#f3efe4','#9fc4d2']),2.4);X.sfx('glass',{x,z},.6)}])}}
       else if(k=='plain'){if(Math.abs(A.y-D.y)>.05&&R()<.6)shatter('plain',vc,A,B,Cc,D,.12,hit,1)}
       else if(k=='roof')shatter('roof',vc,A,B,Cc,D,.2,hit,1);else shatter(k,vc,A,B,Cc,D,.3,hit,0)}
     const g=cut([...p.walls,...p.roof],0,0,0);g.traverse(o=>o.geometry&&o.geometry.dispose());

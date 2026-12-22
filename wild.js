@@ -13,6 +13,7 @@ let X,S;const HP=Math.hypot,std=o=>new T.MeshStandardMaterial(o),vm=()=>std({ver
 const mesh=(g,m,cast=true)=>{const e=new T.Mesh(g,m||vm());e.castShadow=cast;e.receiveShadow=true;return e};export const ang=(a,b)=>Math.atan2(Math.sin(a-b),Math.cos(a-b));
 export const PARK=[-400,-72,-262,72],DIR={k:null,t:0,i:0,last:null},MOOD={dark:0};
 const inPark=(x,z)=>x<PARK[2]+6&&x>PARK[0]&&z>PARK[1]&&z<PARK[3];
+export{bar as barHud};
 function bar(f,t,s=''){if(N.mute)return;const on=f!=null;$('spaceHud').className=on?'on':'';document.body.classList.toggle('bar',on);if(on){$('spaceBar').style.width=clamp(f,0,1)*100+'%';$('spaceText').textContent=t;$('hull').textContent=s}}
 const nearestP=o=>X.P.reduce((a,b)=>HP(a.D.x-o.x,a.D.z-o.z)<=HP(b.D.x-o.x,b.D.z-o.z)?a:b),ground=(x,z)=>Math.max(terrain(x,z),waterAt(x,z));
 /* an open patch near a point: no walls, trunks, fences, rails or water */
@@ -65,7 +66,7 @@ function newBall(x,z,vx=0,vz=0){if(ball)popBall(1);const g=new T.Group(),b=mesh(
 function stick(geo,mat,rad,x,y,z){const m=mesh(geo,mat);_v.set(x-ball.x,y-ball.y,z-ball.z).normalize().multiplyScalar(ball.r*.93+rad*.2).applyQuaternion(_q.copy(ball.q).invert());m.position.copy(_v);m.quaternion.set(rr(-1,1),rr(-1,1),rr(-1,1),rr(-1,1)).normalize();m.userData.r=rad;ball.g.add(m);ball.items.push(m);if(ball.items.length>(LOW?45:100))ball.g.remove(ball.items.shift())}
 const stickM=vm();
 /* how big the ball must be before a building comes along for the ride */
-const need=h=>h.s&&!h.shop?1.9:!h.shop?2.3:h.shop.tower?(h.shop.H<15?5:7):h.shop.n=='trailer'?2.3:4;
+const need=h=>h.west?(h.soft?1.9:h.name=='castle'?6:h.rad>24?4.5:h.rad>13?3:2.3):h.s&&!h.shop?1.9:!h.shop?2.3:h.shop.tower?(h.shop.H<15?5:7):h.shop.n=='trailer'?2.3:4;
 /* any big object: o={m,x,z,rad,h}, m built around its own ground point. It swings from where it stood to its spot on the ball. */
 function grab(o,y0=0){const b=ball,d=new T.Vector3(o.x-b.x,y0+Math.min(2.2,o.h*.4)-b.y,o.z-b.z).normalize(),i=_q.copy(b.q).invert().clone(),e={m:o.m,d:d.applyQuaternion(i).clone(),p0:new T.Vector3(o.x-b.x,y0-b.y,o.z-b.z).applyQuaternion(i),q0:i.clone(),t:0,s:clamp(Math.min(.72*b.r/o.rad,1.15*b.r/o.h),.1,1)};e.h=o.h*e.s;e.q1=new T.Quaternion().setFromUnitVectors(YA,e.d);b.g.add(o.m);b.homes.push(e);b.n++;
   if(b.homes.length>(LOW?14:30)){const q=b.homes.shift();b.g.remove(q.m);q.m.traverse(m=>m.geometry&&m.geometry.dispose())}
@@ -85,7 +86,7 @@ const grow=(a,c)=>{ball.r=Math.min(BMAX,ball.r+Math.min(c,a/(ball.r*ball.r)));};
 /* everything that is neither a loose prop, a person nor a building */
 function rollUp(b,sp){const low=b.y-b.r;
   for(let i=trees.length-1;i>=0;i--){const t=trees[i],dx=t.x-b.x,dz=t.z-b.z,q=b.r*(t.k<3?.97:.8)+.35;if(dx>q||dx<-q||dz>q||dz<-q||dx*dx+dz*dz>q*q||low>t.y+2.5||!t.fm)continue;const K=TREE[t.k];if(b.r<K[0]||!b.p&&sp<1.5)continue;
-    ring('t'+t.k,[t.tm,t.fm],0,t.x,t.y+.4,t.z,Math.min(t.s,b.r*1.05/K[2]*(t.k==4?.8:1)),1,t.c);if(t.i>=0){_m.makeScale(0,0,0);for(const m of[t.tm,t.fm]){m.setMatrixAt(t.i,_m);m.instanceMatrix.needsUpdate=true}t.i=-1}trees.splice(i,1);emit('T',t.id);b.n++;b.tn=(b.tn||0)+1;grow(K[1]*K[1]*.2,.12);X.task('ball');
+    ring('t'+t.k+(t.v||''),[t.tm,t.fm],0,t.x,t.y+.4,t.z,Math.min(t.s,b.r*1.05/K[2]*(t.k==4?.8:1)),1,t.c);if(t.i>=0){_m.makeScale(0,0,0);for(const m of[t.tm,t.fm]){m.setMatrixAt(t.i,_m);m.instanceMatrix.needsUpdate=true}t.i=-1}trees.splice(i,1);emit('T',t.id);b.n++;b.tn=(b.tn||0)+1;grow(K[1]*K[1]*.2,.12);X.task('ball');
     if(t.k<3){X.sfx('crack',t,.8);X.shake(.18,b.x,b.z);X.fine(t.k==1?1200:700,'Tree uprooted');for(let j=0;j<6;j++)debris(t.x,t.y+rr(.2,1),t.z,rr(-4,4),rr(2,6),rr(-4,4),rr(.08,.24),pick(['#5a4030','#6f8f4a']),2)}else if(R()<.5)X.sfx('pop',t,.5)}
   for(let i=X.crit.length-1;i>=0;i--){const c=X.crit[i],p=c.g.position;if(HP(c.x-b.x,c.z-b.z)<b.r*.8+.3&&p.y<b.y+b.r&&p.y>low-1){X.crit.splice(i,1);X.scene.remove(c.g);const m=new T.Group();c.g.position.set(0,0,0);c.g.rotation.set(0,c.yaw,0);m.add(c.g);grab({m,x:c.x,z:c.z,rad:.4,h:.5},p.y);X.fine(300,c.kind=='duck'?'Duck stuck':'Squirrel stuck');X.say({get x(){return b.x},get y(){return b.y+b.r},get z(){return b.z},h:1},c.kind=='duck'?'QUACK?!':'SQUEAK!',1.6)}}
   const at=(o,r)=>HP(o.x-b.x,o.z-b.z)<b.r*.8+r,take=(o,g)=>{if(!o)return;grab(o);rumble(o.x,o.z,o.rad*.7);grow(g,.35)};
@@ -116,7 +117,7 @@ export function netBall(k,d,p,dt){if(!d){if(rballs[k])asBall(k,()=>{ball.p=null;
 export const ownBall=()=>ball;
 export const netStick=(k,h)=>asBall(k,()=>stickBuilding(h)),netPop=(k,q)=>{if(rballs[k])asBall(k,()=>{ball.p=null;popBall(q)})},netBody=(k,o)=>asBall(k,()=>{if(!o.dead){stick(o.K.g,o.K.mesh?o.K.mesh.material:stickM,o.K.r,o.x,o.y,o.z);remove(o)}}),
   netNpc=(k,n)=>{if(rballs[k]&&!n.stuck)asBall(k,()=>{n.stuck=1;n.down=0;ball.people.push({n,v:new T.Vector3(n.x-ball.x,n.y+1-ball.y,n.z-ball.z).normalize().applyQuaternion(_q.copy(ball.q).invert())})})};
-export function netTree(k,t){const i=trees.indexOf(t);if(i<0)return;asBall(k,()=>{const K=TREE[t.k];ring('t'+t.k,[t.tm,t.fm],0,t.x,t.y+.4,t.z,Math.min(t.s,ball.r*1.05/K[2]*(t.k==4?.8:1)),1,t.c);if(t.k<3)X.sfx('crack',t,.6);dropTree(t,i)})}
+export function netTree(k,t){const i=trees.indexOf(t);if(i<0)return;asBall(k,()=>{const K=TREE[t.k];ring('t'+t.k+(t.v||''),[t.tm,t.fm],0,t.x,t.y+.4,t.z,Math.min(t.s,ball.r*1.05/K[2]*(t.k==4?.8:1)),1,t.c);if(t.k<3)X.sfx('crack',t,.6);dropTree(t,i)})}
 export function dropTree(t,i=trees.indexOf(t)){if(i<0)return;if(t.i>=0){_m.makeScale(0,0,0);for(const m of[t.tm,t.fm]){m.setMatrixAt(t.i,_m);m.instanceMatrix.needsUpdate=true}t.i=-1}trees.splice(i,1)}
 export function netTake(k,kind,i){asBall(k,()=>{const go=o=>{if(o){grab(o);rumble(o.x,o.z,o.rad*.7)}};if(kind==0&&boats[i])go(takeBoat(boats[i]));if(kind==1&&allCars[i])go(takeCar(allCars[i]));if(kind==2&&planes[i])go(takePlane(planes[i]));if(kind==4&&bridges[i])go(takeBridge(bridges[i]));
   if(kind==3){const j=DECOR.findIndex(o=>Math.round(o.z*10)==i);if(j>=0){const o=DECOR[j];DECOR.splice(j,1);X.scene.remove(o.e);o.e.position.set(0,o.y,0);go({m:new T.Group().add(o.e),x:o.x,z:o.z,rad:o.rad,h:o.h})}}})}
@@ -242,25 +243,32 @@ function stepZil(dt){const o=zil;MOOD.dark=lerp(MOOD.dark,o&&!o.dead?.62:0,Math.
 const P0=()=>pick(X.P.filter(p=>!p.D.ride&&!p.D.fly).concat(X.P.slice(0,1)));
 const INTRO=[
   {k:'ball',m:'A sticky ball! Roll up cars and neighbors.',go(){const p=P0(),[x,z]=spot(...aheadOf(p,16),2.2,0,12);newBall(x,z,(p.D.x-x)*.25,(p.D.z-z)*.25);if(X.P.length>1){if(ball2)withBall2(()=>popBall(1));const[u,w]=spot(...aheadOf(p,20),2.2,4,14);withBall2(()=>newBall(u,w))}}},
-  {k:'train',m:'Freight train! There\'s a lever behind your house.'},
+  {k:'latte',ca:1,m:'Howla Adiós left the lattes unguarded.'},
+  {k:'sabot',ca:1,m:'Dogsneyland! The coaster has a very chewable fuse box.'},
+  {k:'wheel',ca:1,m:'The Spectrum\'s giant wheel is held on by ONE pin.'},
+  {k:'balloon',ca:1,m:'There\'s a giant orange balloon. It has a rope. You have teeth.'},
+  {k:'train',tx:1,m:'Freight train! There\'s a lever behind your house.'},
   {k:'spell',m:'A magic hat is falling out of the sky!',go(){const[x,z]=spot(...aheadOf(P0(),14),1.5,0,10);newHat(x,z)}},
   {k:'cop',m:'Uh oh. Mall security.',go(){const p=P0(),[x,z]=spot(p.D.x,p.D.z,1.5,22,34);newCop(x,z);X.sfx('whistle')}},
   {k:'sling',m:'Somebody left a giant slingshot out.',go(){const[x,z]=spot(...aheadOf(P0(),18),4,0,14);newSling(x,z)}},
   {k:'ufo',m:'UFO! Get in the beam and steal it.',go(){const[x,z]=spot(...aheadOf(P0(),20),5,0,12);newUfo(x,z)}},
   {k:'zilla',m:'BAYOUZILLA ATTACKS! Take him down!',go(){summon()}},
-  {k:'pizza',m:'You smell pizza. GrimalDOG\'s, down at the Waterway!'},
+  {k:'pizza',tx:1,m:'You smell pizza. GrimalDOG\'s, down at the Waterway!'},
   {k:'mud',m:'Karen has challenged you to a mud match.',go(){const p=P0(),[x,z]=spot(p.D.x,p.D.z,6.5,18,40);newMud(x,z)}},
-  {k:'fly',m:'IAH left the planes unlocked…'},
-  {k:'gator',m:'There\'s a gator in the bayou. Ride it.'},
-  {k:'wed',m:'Wedding at the trailer park. You weren\'t invited.'},
-  {k:'space',m:'SpaceRex is fueling a rocket. Nobody\'s watching it.'}];
+  {k:'surf',ca:1,m:'Swell\'s up in Huntington. Grab a board.'},
+  {k:'mascot',ca:1,m:'Captain Whiskers thinks he runs this park.'},
+  {k:'yacht',ca:1,m:'A yacht party in Newport. You were not invited.'},
+  {k:'fly',tx:1,m:'IAH left the planes unlocked…'},
+  {k:'gator',tx:1,m:'There\'s a gator in the bayou. Ride it.'},
+  {k:'wed',tx:1,m:'Wedding at the trailer park. You weren\'t invited.'},
+  {k:'space',tx:1,m:'SpaceRex is fueling a rocket. Nobody\'s watching it.'}];
 export const WILD_WHERE={ball:()=>ball&&!ball.p?ball:ball2&&!ball2.p?ball2:null,spell:()=>hat,cop:()=>seg.on&&!seg.p?seg:null,sling:()=>sling&&!sling.p?sling:null,ufo:()=>ufo&&ufo.st!='mine'?ufo:null,mud:()=>mud&&mud.st=='wait'?mud:null,gator:()=>gator.p?null:gator,wed:()=>wed.done?null:{x:-322,z:-2},zilla:()=>kaiju()?waiting()||zil:null,chomp:()=>null,order:()=>null,zapc:()=>null};
 /* a quest picked from the list: bring its event to the player if it is not around yet */
 export function startQuest(k){const m={order:'cop',zapc:'ufo'}[k]||k,q=INTRO.find(q=>q.k==m);DIR.k=k;DIR.last=m;DIR.t=0;DIR.fin=0;if(zil&&m!='zilla'){X.hint('Beat Bayouzilla first!');return}
   const have=X.P.some(p=>p.D.ride&&p.D.ride.kind==m||m=='spell'&&p.D.hat||m=='cop'&&p.D.seg);if(q&&q.go&&!have&&!(WILD_WHERE[m]&&WILD_WHERE[m]())){q.go();X.sfx('alert');X.banner(q.m,'task')}}
 export function netEvent(k){const q=INTRO.find(q=>q.k==k);if(!q)return;DIR.k=DIR.last=k;DIR.t=0;DIR.fin=0;const have=X.P.some(p=>p.D.ride&&p.D.ride.kind==k||k=='spell'&&p.D.hat||k=='cop'&&p.D.seg)||WILD_WHERE[k]&&WILD_WHERE[k]();if(q.go&&!have&&k!='zilla'&&!zil)q.go();X.sfx('alert');X.banner(q.m,'task')}
 export function stepDirector(dt,busy){if(!isHost())return;if(zil){DIR.t=Math.min(DIR.t,30);return}// next thing arrives shortly after the last one is finished; if it is ignored, after two and a half minutes
-  DIR.t+=dt;const prev=DIR.last||'fw';DIR.fin=X.done(prev)?(DIR.fin||0)+dt:0;const again=DIR.i>=INTRO.length;if(again?DIR.t<100:!(DIR.fin>16&&DIR.t>45)&&DIR.t<(DIR.last?150:75))return;if(busy&&DIR.t<200)return;let c=null;while(DIR.i<INTRO.length&&!c){const q=INTRO[DIR.i++];if(!X.done(q.k))c=q}if(!c){const e=INTRO.filter(q=>q.go&&q.k!=DIR.last);c=pick(e)}DIR.t=0;DIR.fin=0;DIR.last=DIR.k=c.k;DIR.log=(DIR.log||[]).concat([[c.k,Math.round(X.time())]]);if(c.go)c.go();emit('EV',c.k);X.sfx('alert');X.banner(c.m,'task');for(const p of X.P)p.objT=0}
+  DIR.t+=dt;const prev=DIR.last||'fw';DIR.fin=X.done(prev)?(DIR.fin||0)+dt:0;const again=!INTRO.some(q=>!q.seen&&(X.P[0].D.x<-480?!q.tx:!q.ca)&&!X.done(q.k));if(again?DIR.t<100:!(DIR.fin>16&&DIR.t>45)&&DIR.t<(DIR.last?150:75))return;if(busy&&DIR.t<200)return;let c=null;const W1=X.P[0].D.x<-480,here=q=>W1?!q.tx:!q.ca;for(const q of INTRO)if(!c&&!q.seen&&here(q)&&!X.done(q.k)){c=q;q.seen=1;DIR.i++}if(!c){const e=INTRO.filter(q=>q.go&&q.k!=DIR.last);c=pick(e)}DIR.t=0;DIR.fin=0;DIR.last=DIR.k=c.k;DIR.log=(DIR.log||[]).concat([[c.k,Math.round(X.time())]]);if(c.go)c.go();emit('EV',c.k);X.sfx('alert');X.banner(c.m,'task');for(const p of X.P)p.objT=0}
 
 export function initWild(x,s){X=x;S=s;X.scene=s;buildGator(gator);buildWedding()}
 export function stepWild(dt){stepBall(dt);if(ball2)withBall2(()=>stepBall(dt));stepSling();stepHat(dt);stepSeg();stepGator(dt);if(X.P.length>1){if(!gator2)gator2=newGator(-200,40);gator2.g.visible=!gator2.hid;stepGator(dt,gator2)}else if(gator2){gator2.p=null;gator2.g.visible=false}for(const k in rgators)quiet(()=>stepGator(dt,rgators[k]),1);stepUfo(dt);stepMud();stepZil(dt);if(!wed.done&&wed.pts<4&&X.nearest({x:-322,z:-6})<40&&!(wed.t>X.time())){wed.t=X.time()+8;X.say(pick(wed.cast),pick(['Do you, Boone, take Darla…','If anyone objects, bark now.','Is that a service poodle?','Somebody guard the cake!']),3.4)}}

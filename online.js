@@ -3,6 +3,7 @@ import {T,clamp,lerp,terrain,houses,trees,bridges} from './gfx.js';
 import {N,emit,quiet,connect,leave,send,sendFast,flush,linkBits,linked,isHost,worldReady,newCode,cleanCode} from './net.js';
 import {bodies,remove,charge,write,regridBody,fences,breakFence,explode,puff,near,fenceMesh} from './props.js';
 import {shops} from './shops.js';
+import {caState,setCa,netCa,rideState,netRide} from './cafun.js';
 import {mechState,netMech,netPunch,netShoot} from './mech.js';
 import {netRocket} from './space.js';
 import {trainState,setTrain,netDerail,netShow,pullLever} from './events.js';
@@ -21,7 +22,7 @@ const pool=[];
 function join(k){let r=N.R.get(k);if(r)return r;r=X.mkP(10+k);Object.assign(r,{slot:k,remote:1,name:'',look:'houdini',fines:0,ready:0,s:null,seen:N.t,col:COL[k],pull:null});r.D.remote=r;N.R.set(k,r);return r}
 function dress(r){if(r.dog&&r.dogLook==r.look)return;undress(r);const i=pool.findIndex(d=>d.look0==r.look&&d.col0==r.col);r.dog=i>=0?pool.splice(i,1)[0]:X.newDog(r.look,r.col);r.dog.look0=r.look;r.dog.col0=r.col;r.dogLook=r.look;r.dog.detail(X.low()?8:14);X.scene.add(r.dog.root);r.dog.root.visible=false;if(!r.tag){r.tag=document.createElement('div');r.tag.className='ntag';tags.append(r.tag)}r.tag.style.setProperty('--c',r.col);r.tag.textContent=r.name}
 function undress(r){if(r.dog){X.scene.remove(r.dog.root);if(r.hatM){r.dog.head.remove(r.hatM);r.hatM=null}pool.push(r.dog);r.dog=null}}
-function drop(k,msg){const r=N.R.get(k);if(!r)return;undress(r);if(r.tag)r.tag.remove();if(r.segM)X.scene.remove(r.segM);if(r.ufo)r.ufo.off();netBall(k,null);netGator(k,null);netMech(r,null);netRocket(k,null);freeRide(r,0);N.R.delete(k);delete N.links[k];if(msg&&r.name)X.note(`${r.name} went home`);board()}
+function drop(k,msg){const r=N.R.get(k);if(!r)return;undress(r);if(r.tag)r.tag.remove();if(r.segM)X.scene.remove(r.segM);if(r.ufo)r.ufo.off();netBall(k,null);netGator(k,null);netMech(r,null);netRide(r,null);netRocket(k,null);freeRide(r,0);N.R.delete(k);delete N.links[k];if(msg&&r.name)X.note(`${r.name} went home`);board()}
 function freeRide(r,kind){if(r.plane&&kind!='f'){const o=r.plane;r.plane=null;if(o.st=='net'){o.st='ghost';o.vy=0}}}
 const seenName=s=>String(s||'').replace(/[^\w .!?'-]/g,'').trim().slice(0,12);
 
@@ -53,12 +54,13 @@ const EV={
   ZS(r,e){const[x,z]=xy(e[1],e[2]);N.mute=0;netZil.spawn([x,z,clamp(num(e[3]),100,9000)]);X.banner('BAYOUZILLA ATTACKS! Take him down!','rage');N.mute=1},ZH(r,e){netZil.hit(num(e[1]),num(e[2]),num(e[3]),num(e[4]))},ZD(){N.mute=0;netZil.die();N.mute=1}};
 EV.EV=(r,e)=>{N.mute=0;netEvent(String(e[1]));N.mute=1};EV.GS=(r,e)=>{if(e[1]!=N.slot||gator.p)return;const[x,z]=xy(e[2],e[4]);gator.x=x;gator.z=z;gator.y=num(e[3])};
 EV.MP=(r,e)=>netPunch(r,e[1]);EV.MM=(r,e)=>netShoot(r,num(e[1]));
+Object.assign(EV,netCa);
 export function addEvent(k,f){EV[k]=f}
 const FAST={
   s(r,m){r.links=m[2]|0;r.ready=m[3]|0;r.s=m.slice(4);r.at=N.t;r.fresh=1},
   b(r,m){for(let i=2;i<m.length;i++)if(Array.isArray(m[i]))body(r.slot,m[i])},
   n(r,m){if(isHost())return;for(let i=2;i<m.length;i++){const a=m[i],n=X.npcById(a[0]);if(!n||n.down||n.stuck||n.away||n.mud)continue;const x=a[1]/10,z=a[2]/10,q=H(x-n.x,z-n.z)>9?1:.3;n.x=lerp(n.x,x,q);n.z=lerp(n.z,z,q);n.st=['walk','flee','aww','chase'][a[3]]||'walk';n.tx=a[4]/10;n.tz=a[5]/10;n.t=Math.max(n.t,1)}},
-  o(r,m){if(isHost())return;setTrain(m[2]);X.setTraffic(m[3]);m[4].forEach((a,i)=>{const b=boats[i];if(b&&b.st=='sail'&&a[2]){if(Math.abs(b.s-a[0])>3)b.s=a[0];b.d=a[1]}})},
+  o(r,m){if(isHost())return;setTrain(m[2]);X.setTraffic(m[3]);setCa(m[5]);m[4].forEach((a,i)=>{const b=boats[i];if(b&&b.st=='sail'&&a[2]){if(Math.abs(b.s-a[0])>3)b.s=a[0];b.d=a[1]}})},
   z(r,m){setZil(m[2])}};
 export function addFast(k,f){FAST[k]=f}
 function onMsg(k,m,quick){if(quick){const r=N.R.get(k)||join(k);r.seen=performance.now();if(m[0]=='s')FAST.s(r,m);else if(inbox.length<900&&FAST[m[0]])inbox.push([k,m,1]);return}if(m[0]=='bye'){drop(k,1);return}const r=join(k);r.seen=performance.now();inbox.push([k,m])}
@@ -74,7 +76,7 @@ function applySnap(w,l){if(!Array.isArray(l))return;for(const i of l){if(w=='h')
 
 /* ---------- every frame ---------- */
 function myState(){const p=X.P[0],D=p.D,sp=X.space(),R=D.ride,b=ownBall(),u=ownUfo();const fl=(D.ground?1:0)|(D.flop?2:0)|(D.swim?4:0)|(D.rage>0?8:0)|(D.hold?16:0)|(D.rag?32:0)|(D.seg?64:0)|(D.hat?128:0)|(sp?256:0)|(X.launching()?512:0)|(D.chute?1024:0);let ride=0;
-  if(D.fly)ride=['f',planes.indexOf(D.fly),r1(D.fly.x),r1(D.fly.y),r1(D.fly.z),r2(D.fly.yaw),r2(D.fly.pitch),r2(D.fly.roll)];else if(R&&R.kind=='gator')ride=['g'];else if(R&&R===u&&u)ride=['u',r1(u.x),r1(u.y),r1(u.z),r2(u.yaw),u.beam?1:0];else if(R&&R.kind=='mech')ride=mechState(R);else if(R&&X.rideState)ride=X.rideState(R)||0;
+  if(D.fly)ride=['f',planes.indexOf(D.fly),r1(D.fly.x),r1(D.fly.y),r1(D.fly.z),r2(D.fly.yaw),r2(D.fly.pitch),r2(D.fly.roll)];else if(R&&R.kind=='gator')ride=['g'];else if(R&&R===u&&u)ride=['u',r1(u.x),r1(u.y),r1(u.z),r2(u.yaw),u.beam?1:0];else if(R&&R.kind=='mech')ride=mechState(R);else if(R)ride=rideState(R)||0;
   return[r2(D.x),r2(D.y),r2(D.z),r1(D.vx),r1(D.vy),r1(D.vz),r2(D.yaw),r2(D.scale),fl,ride,b?[r1(b.x),r1(b.y),r1(b.z),r2(b.r),r2(b.q.x),r2(b.q.y),r2(b.q.z),r2(b.q.w),R===b?1:0]:0,gatorState()]}
 const sendMe=()=>sendFast('s',linkBits(),N.ready,...myState()),who=()=>emit('w',N.name,N.look,Math.round(X.S.fines),N.world);
 const rideDraw={};export const onRide=(k,f)=>{rideDraw[k]=f};
@@ -84,7 +86,7 @@ export function stepOnline(dt){if(!N.on)return;N.t+=dt;const now=performance.now
   sendT-=dt;if(sendT<=0){sendT=.066;sendMe();const z=zilState();if(z&&(N.zt=(N.zt||0)+1)%2)sendFast('z',z);for(const r of N.R.values())if(r.pull&&H(r.pull[0],r.pull[1],r.pull[2])>.4){emit('pl',r.slot,...r.pull.map(r1));r.pull=null}flush()}
   bodyT-=dt;if(bodyT<=0){bodyT=.12;const l=[];for(const b of bodies)if(b.id!=null&&b.mine){if(b.awake||b.held){l.push(b);b.sent=1}else if(b.sent){b.sent=0;emit('B',pack(b))}}if(l.length&&N.R.size){const n=30,o=l.length>n?rot=(rot+n)%l.length:0,s=[];for(let i=0;i<Math.min(n,l.length);i++)s.push(pack(l[(o+i)%l.length]));sendFast('b',...s)}}
   npcT-=dt;if(npcT<=0&&N.R.size){npcT=.33;if(N.ready&&isHost()){const l=[];for(const n of X.npcs)if(n.nid!=null&&!n.away&&!n.down&&!n.stuck)for(const r of N.R.values())if(H(n.x-r.D.x,n.z-r.D.z)<70){l.push([n.nid,Math.round(n.x*10),Math.round(n.z*10),{walk:0,flee:1,aww:2,chase:3}[n.st]||0,Math.round(n.tx*10),Math.round(n.tz*10)]);break}if(l.length)sendFast('n',...l)}}
-  slowT-=dt;if(slowT<=0){slowT=1;if(N.ready&&isHost()&&N.R.size)sendFast('o',trainState(),X.traffic(),boats.map(b=>[r1(b.s),b.d,b.st=='sail'?1:0]))}
+  slowT-=dt;if(slowT<=0){slowT=1;if(N.ready&&isHost()&&N.R.size)sendFast('o',trainState(),X.traffic(),boats.map(b=>[r1(b.s),b.d,b.st=='sail'?1:0]),caState())}
   whoT-=dt;if(whoT<=0){whoT=2;who();board()}}
 function moveRemote(r,dt){const s=r.s,D=r.D;if(!s||!r.dog)return;const age=Math.min(.3,N.t-r.at),fl=s[8]|0,x=num(s[0])+num(s[3])*age,z=num(s[2])+num(s[5])*age,y=num(s[1])+(fl&1?0:num(s[4])*age);const k=1-Math.exp(-dt*13),far=!r.placed||H(x-D.x,z-D.z)>14;r.placed=1;const ox=D.x,oz=D.z;
   D.x=far?x:lerp(D.x,x,k);D.z=far?z:lerp(D.z,z,k);D.y=far?y:lerp(D.y,y,k);D.vx=num(s[3]);D.vy=num(s[4]);D.vz=num(s[5]);const oy=D.yaw;D.yaw+=ang(num(s[6]),D.yaw)*(far?1:k);D.yawRate=lerp(D.yawRate,clamp(ang(D.yaw,oy)/Math.max(dt,.001),-9,9),.2);D.scale=lerp(D.scale,clamp(num(s[7]),.2,12),k);D.ground=!!(fl&1);D.flop=fl&2;D.swim=!!(fl&4);if(fl&8&&!(D.rage>0)){puff(D.x,D.y+1,D.z,1.3,20,'#fff',11);X.sfx('roar',D)}D.rage=fl&8?1:0;D.seg=fl&64;r.space=fl&256;D.away=r.space;
@@ -92,7 +94,7 @@ function moveRemote(r,dt){const s=r.s,D=r.D;if(!s||!r.dog)return;const age=Math.
   if(kind=='f'&&planes[ride[1]]){const o=planes[ride[1]];if(o.st!='gone'&&o.st!='fly'){r.plane=o;o.st='net';o.net=1;o.x=lerp(o.x,ride[2],k);o.y=lerp(o.y,ride[3],k);o.z=lerp(o.z,ride[4],k);o.yaw+=ang(ride[5],o.yaw)*k;o.pitch=ride[6];o.roll=lerp(o.roll,ride[7],k);o.v=36;o.g.position.set(o.x,o.y,o.z);o.g.rotation.set(-o.pitch,o.yaw,o.roll);pitch=-o.pitch;roll=o.roll}}
   netGator(r.slot,Array.isArray(s[11])?s[11]:null,r,dt);netRocket(r.slot,r.space?2:fl&512?1:0,dt);
   if(kind=='u'){r.ufo=r.ufo||ufoMesh();const u=r.ufo;u.g.position.lerp(new T.Vector3(ride[1],ride[2],ride[3]),far||!u.on?1:k);u.on=1;u.g.rotation.y=ride[4];const gy=terrain(u.g.position.x,u.g.position.z);u.bm.visible=!!ride[5];u.bm.position.set(u.g.position.x,u.g.position.y-1,u.g.position.z);u.bm.scale.set(1,Math.max(1,u.g.position.y-1-gy),1)}else if(r.ufo){r.ufo.off();r.ufo=null}
-  netMech(r,kind=='m'?ride:null,dt);
+  netMech(r,kind=='m'?ride:null,dt);netRide(r,ride,dt);
   if(kind&&rideDraw[kind])rideDraw[kind](r,ride,dt);
   const b=Array.isArray(s[10])?s[10]:null;if(b||rballs[r.slot])netBall(r.slot,b,b&&b[8]?r:null,dt);
   if(D.seg){r.segM=r.segM||segMesh();if(!r.segM.parent)X.scene.add(r.segM);r.segM.position.set(D.x,D.y,D.z);r.segM.rotation.y=D.yaw}else if(r.segM&&r.segM.parent)X.scene.remove(r.segM);
