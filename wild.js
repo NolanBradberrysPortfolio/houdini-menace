@@ -5,6 +5,7 @@ import {T,C,R,rr,pick,clamp,lerp,TX,houses,trees,insideHouse,wallPush,roofAt,ter
 import {K,prim as P,join as M,box,cyl,sph,cone,tor,spawn,remove,near,kick,charge,puff,debris,explode,splash,fencesNear,breakFence,fenceMesh,dust,claim} from './props.js';
 import {shops} from './shops.js';
 import {hurtMech,waiting} from './mech.js';
+import {trackNear,takePiece} from './cafun.js';
 import {crashPlane,planes,takePlane} from './antics.js';
 import {bridges} from './gfx.js';
 import {boats,takeTower,takeBridge,takeBoat} from './waterway.js';
@@ -16,8 +17,9 @@ const inPark=(x,z)=>x<PARK[2]+6&&x>PARK[0]&&z>PARK[1]&&z<PARK[3];
 export{bar as barHud};
 function bar(f,t,s=''){if(N.mute)return;const on=f!=null;$('spaceHud').className=on?'on':'';document.body.classList.toggle('bar',on);if(on){$('spaceBar').style.width=clamp(f,0,1)*100+'%';$('spaceText').textContent=t;$('hull').textContent=s}}
 const nearestP=o=>X.P.reduce((a,b)=>HP(a.D.x-o.x,a.D.z-o.z)<=HP(b.D.x-o.x,b.D.z-o.z)?a:b),ground=(x,z)=>Math.max(terrain(x,z),waterAt(x,z));
+export const avoid=[],ballsNow=()=>[ball,ball2];   // avoid: places where nothing should be dropped, such as the coaster
 /* an open patch near a point: no walls, trunks, fences, rails or water */
-export function spot(x,z,r,d0,d1){for(let i=0;i<140;i++){const a=rr(0,6.283),d=rr(d0,d1)+(i>80?i*.3:0),u=x+Math.cos(a)*d,v=z+Math.sin(a)*d;if(u<X0+12||u>X1-12||v<Z0+12||v>Z1-12||terrain(u,v)<-.2||waterAt(u,v)>-90)continue;if(houses.some(h=>h.hp>0&&HP(h.x-u,h.z-v)<h.rad+r)||trees.some(t=>t.k<3&&HP(t.x-u,t.z-v)<r+1)||segDist(u,v,RAIL)[0]<r+4)continue;let f=0;if(i<110)fencesNear(u,v,r,()=>{f=1});if(!f)return[u,v]}return[clamp(x+6,X0+12,X1-12),clamp(z+6,Z0+12,Z1-12)]}
+export function spot(x,z,r,d0,d1){for(let i=0;i<140;i++){const a=rr(0,6.283),d=rr(d0,d1)+(i>80?i*.3:0),u=x+Math.cos(a)*d,v=z+Math.sin(a)*d;if(u<X0+12||u>X1-12||v<Z0+12||v>Z1-12||terrain(u,v)<-.2||waterAt(u,v)>-90)continue;if(avoid.some(q=>u>q[0]-r&&v>q[1]-r&&u<q[2]+r&&v<q[3]+r)||houses.some(h=>h.hp>0&&HP(h.x-u,h.z-v)<h.rad+r)||trees.some(t=>t.k<3&&HP(t.x-u,t.z-v)<r+1)||segDist(u,v,RAIL)[0]<r+4)continue;let f=0;if(i<110)fencesNear(u,v,r,()=>{f=1});if(!f)return[u,v]}return[clamp(x+6,X0+12,X1-12),clamp(z+6,Z0+12,Z1-12)]}
 export const aheadOf=(p,d=18)=>[p.D.x+Math.sin(p.cs.yaw)*d,p.D.z+Math.cos(p.cs.yaw)*d];
 
 /* ---------- trailer park (built before the house index) ---------- */
@@ -49,7 +51,8 @@ export function unride(p,pop=9){const D=p.D,o=D.ride;D.camD=0;D.sit=0;if(D.seg){
 export function unrideAll(){for(const p of X.P){unride(p,0);if(p.D.fly){p.D.fly.st='ghost';p.D.fly.p=null;p.D.fly=null}}bar(null)}
 /* other files add things to climb into */
 export const mounts=[],onZilla=[];export const zilNow=()=>zil;
-export function mount(p){if(mountOK(p.D)&&!p.D.seg)for(const f of mounts)if(f(p))return true;const D=p.D,d=(o,y=4)=>o&&HP(o.x-D.x,o.z-D.z)<1e9&&Math.abs((o.y||0)-D.y)<y+(o.r||0)?HP(o.x-D.x,o.z-D.z):1e9;if(!mountOK(D)||D.seg)return false;
+export function mount(p){const D=p.D,d=(o,y=4)=>o&&HP(o.x-D.x,o.z-D.z)<1e9&&Math.abs((o.y||0)-D.y)<y+(o.r||0)?HP(o.x-D.x,o.z-D.z):1e9;if(!mountOK(D)||D.seg)return false;
+  const near1=b=>b&&!b.p&&HP(b.x-D.x,b.z-D.z)<b.r+1.1&&Math.abs(b.y-D.y)<b.r+4,w=waiting();if(!(ballsNow().some(near1)&&!(w&&HP(w.x-D.x,w.z-D.z)<6.5)))for(const f of mounts)if(f(p))return true;   // a ball you are touching always wins
   for(const ball of[ballNow(),ball2])if(ball&&!ball.p&&d(ball)<ball.r+2){ride(p,ball,9);X.hint(LOW?'Roll over things! Flop to hop off':'Roll over things to grow! R to hop off');X.sfx('squeak');return true}
   for(const k in rgators){const o=rgators[k];if(!o.p&&!o.gone&&d(o,6)<4.6&&!gator.p){const at=[gator.x,gator.y,gator.z];Object.assign(gator,{x:o.x,y:o.y,z:o.z,yaw:o.yaw,hid:0,vy:0});gator.g.visible=true;emit('GS',+k,...at.map(v=>+v.toFixed(1)));o.gone=X.time()+1}}   // a friend's gator: trade places with ours
   for(const gator of[G1,gator2])if(gator&&gator.g&&!gator.p&&!gator.hid&&d(gator,6)<4.6){ride(p,gator,8);X.task('gator');X.banner('Yee-haw!','task');X.hint(LOW?'Jump to leap, Bark to chomp, Flop to hop off':'Space leaps, F chomps, R hops off');X.fine(4000,'Gator joyride');return true}
@@ -95,6 +98,7 @@ function rollUp(b,sp){const low=b.y-b.r;
   for(let i=DECOR.length-1;i>=0;i--){const o=DECOR[i];if(b.r>2&&at(o,1)&&low<4){emit('K',3,Math.round(o.z*10));DECOR.splice(i,1);X.scene.remove(o.e);o.e.position.set(0,o.y,0);take({m:new T.Group().add(o.e),x:o.x,z:o.z,rad:o.rad,h:o.h},2)}}
   if(b.r>4)for(const q of shops)if(q.n=='gas'&&q.hp>0&&HP((q.x0+q.x1)/2-b.x,(q.z0+q.z1)/2-b.z)<b.r*.7+7){stickBuilding({shop:q});grow(8,.42)}
   if(b.r>3.2)for(const B of bridges)if(!B.down&&b.r>(B.road?5:3.2)&&segDist(b.x,b.z,[B.a,B.b])[0]<b.r*.5+B.w/2){emit('K',4,bridges.indexOf(B));take(takeBridge(B),6);X.hint('You rolled up a bridge!')}
+  if(b.r>2.3)for(const i of trackNear(b.x,b.z,low,b.y+b.r,b.r*.75+.6)){emit('K',6,i);take(takePiece(i),4);X.hint(pick(['A piece of the coaster!','Now the ball has a ride.','Fast pass!']))}
   if(b.r>2.4&&!gator.p&&!gator.hid&&gator.g&&at(gator,1.2)&&low<2){emit('K',5,0);const m=gator.g.clone();m.position.set(0,0,0);gator.hid=45;gator.g.visible=false;take({m:new T.Group().add(m),x:gator.x,z:gator.z,rad:2.6,h:1.6},2);X.fine(5000,'Gator collected');X.hint('The gator did not see that coming.')}}
 const later2=f=>X.later(.15,f);
 function stepBall(dt){const b=ball;if(!b)return;b.t=(b.t||0)+dt;b.fl=Math.max(ground(b.x,b.z),b.r<2.8?roofAt(b.x,b.z,b.y-b.r*.4):-99);b.vy-=22*dt;b.y+=b.vy*dt;if(b.y<b.fl+b.r){if(b.vy<-7){X.sfx('thud',b);X.shake(.15*b.r,b.x,b.z)}b.y=b.fl+b.r;b.vy=b.vy<-5?-b.vy*.3:0}if(!b.p){const f=Math.exp(-dt*.22);b.vx*=f;b.vz*=f;b.idle+=dt}else b.idle=0;
@@ -119,7 +123,7 @@ export const netStick=(k,h)=>asBall(k,()=>stickBuilding(h)),netPop=(k,q)=>{if(rb
   netNpc=(k,n)=>{if(rballs[k]&&!n.stuck)asBall(k,()=>{n.stuck=1;n.down=0;ball.people.push({n,v:new T.Vector3(n.x-ball.x,n.y+1-ball.y,n.z-ball.z).normalize().applyQuaternion(_q.copy(ball.q).invert())})})};
 export function netTree(k,t){const i=trees.indexOf(t);if(i<0)return;asBall(k,()=>{const K=TREE[t.k];ring('t'+t.k+(t.v||''),[t.tm,t.fm],0,t.x,t.y+.4,t.z,Math.min(t.s,ball.r*1.05/K[2]*(t.k==4?.8:1)),1,t.c);if(t.k<3)X.sfx('crack',t,.6);dropTree(t,i)})}
 export function dropTree(t,i=trees.indexOf(t)){if(i<0)return;if(t.i>=0){_m.makeScale(0,0,0);for(const m of[t.tm,t.fm]){m.setMatrixAt(t.i,_m);m.instanceMatrix.needsUpdate=true}t.i=-1}trees.splice(i,1)}
-export function netTake(k,kind,i){asBall(k,()=>{const go=o=>{if(o){grab(o);rumble(o.x,o.z,o.rad*.7)}};if(kind==0&&boats[i])go(takeBoat(boats[i]));if(kind==1&&allCars[i])go(takeCar(allCars[i]));if(kind==2&&planes[i])go(takePlane(planes[i]));if(kind==4&&bridges[i])go(takeBridge(bridges[i]));
+export function netTake(k,kind,i){asBall(k,()=>{const go=o=>{if(o){grab(o);rumble(o.x,o.z,o.rad*.7)}};if(kind==0&&boats[i])go(takeBoat(boats[i]));if(kind==1&&allCars[i])go(takeCar(allCars[i]));if(kind==2&&planes[i])go(takePlane(planes[i]));if(kind==4&&bridges[i])go(takeBridge(bridges[i]));if(kind==6)go(takePiece(i));
   if(kind==3){const j=DECOR.findIndex(o=>Math.round(o.z*10)==i);if(j>=0){const o=DECOR[j];DECOR.splice(j,1);X.scene.remove(o.e);o.e.position.set(0,o.y,0);go({m:new T.Group().add(o.e),x:o.x,z:o.z,rad:o.rad,h:o.h})}}})}
 
 /* ---------- 4. the slingshot ---------- */
@@ -243,6 +247,7 @@ function stepZil(dt){const o=zil;MOOD.dark=lerp(MOOD.dark,o&&!o.dead?.62:0,Math.
 const P0=()=>pick(X.P.filter(p=>!p.D.ride&&!p.D.fly).concat(X.P.slice(0,1)));
 const INTRO=[
   {k:'ball',m:'A sticky ball! Roll up cars and neighbors.',go(){const p=P0(),[x,z]=spot(...aheadOf(p,16),2.2,0,12);newBall(x,z,(p.D.x-x)*.25,(p.D.z-z)*.25);if(X.P.length>1){if(ball2)withBall2(()=>popBall(1));const[u,w]=spot(...aheadOf(p,20),2.2,4,14);withBall2(()=>newBall(u,w))}}},
+  {k:'parrot',ca:1,m:'Wild parrots! Jump on one.'},
   {k:'latte',ca:1,m:'Howla Adiós left the lattes unguarded.'},
   {k:'sabot',ca:1,m:'Dogsneyland! The coaster has a very chewable fuse box.'},
   {k:'wheel',ca:1,m:'The Spectrum\'s giant wheel is held on by ONE pin.'},

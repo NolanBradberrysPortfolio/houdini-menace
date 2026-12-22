@@ -3,7 +3,8 @@ import {T,clamp,lerp,terrain,houses,trees,bridges} from './gfx.js';
 import {N,emit,quiet,connect,leave,send,sendFast,flush,linkBits,linked,isHost,worldReady,newCode,cleanCode} from './net.js';
 import {bodies,remove,charge,write,regridBody,fences,breakFence,explode,puff,near,fenceMesh} from './props.js';
 import {shops} from './shops.js';
-import {caState,setCa,netCa,rideState,netRide} from './cafun.js';
+import {caState,setCa,netCa,rideState,netRide,brokenPieces,dropPiece} from './cafun.js';
+import {parrotState,netParrot,netDrop} from './parrots.js';
 import {mechState,netMech,netPunch,netShoot} from './mech.js';
 import {netRocket,netHome} from './space.js';
 import {trainState,setTrain,netDerail,netShow,pullLever} from './events.js';
@@ -22,7 +23,7 @@ const pool=[];
 function join(k){let r=N.R.get(k);if(r)return r;r=X.mkP(10+k);Object.assign(r,{slot:k,remote:1,name:'',look:'houdini',fines:0,ready:0,s:null,seen:N.t,col:COL[k],pull:null});r.D.remote=r;N.R.set(k,r);return r}
 function dress(r){if(r.dog&&r.dogLook==r.look)return;undress(r);const i=pool.findIndex(d=>d.look0==r.look&&d.col0==r.col);r.dog=i>=0?pool.splice(i,1)[0]:X.newDog(r.look,r.col);r.dog.look0=r.look;r.dog.col0=r.col;r.dogLook=r.look;r.dog.detail(X.low()?8:14);X.scene.add(r.dog.root);r.dog.root.visible=false;if(!r.tag){r.tag=document.createElement('div');r.tag.className='ntag';tags.append(r.tag)}r.tag.style.setProperty('--c',r.col);r.tag.textContent=r.name}
 function undress(r){if(r.dog){X.scene.remove(r.dog.root);if(r.hatM){r.dog.head.remove(r.hatM);r.hatM=null}pool.push(r.dog);r.dog=null}}
-function drop(k,msg){const r=N.R.get(k);if(!r)return;undress(r);if(r.tag)r.tag.remove();if(r.segM)X.scene.remove(r.segM);if(r.ufo)r.ufo.off();netBall(k,null);netGator(k,null);netMech(r,null);netRide(r,null);netRocket(k,null);freeRide(r,0);N.R.delete(k);delete N.links[k];if(msg&&r.name)X.note(`${r.name} went home`);board()}
+function drop(k,msg){const r=N.R.get(k);if(!r)return;undress(r);if(r.tag)r.tag.remove();if(r.segM)X.scene.remove(r.segM);if(r.ufo)r.ufo.off();netBall(k,null);netGator(k,null);netMech(r,null);netParrot(r,null);netRide(r,null);netRocket(k,null);freeRide(r,0);N.R.delete(k);delete N.links[k];if(msg&&r.name)X.note(`${r.name} went home`);board()}
 function freeRide(r,kind){if(r.plane&&kind!='f'){const o=r.plane;r.plane=null;if(o.st=='net'){o.st='ghost';o.vy=0}}}
 const seenName=s=>String(s||'').replace(/[^\w .!?'-]/g,'').trim().slice(0,12);
 
@@ -54,7 +55,7 @@ const EV={
   ZS(r,e){const[x,z]=xy(e[1],e[2]);N.mute=0;netZil.spawn([x,z,clamp(num(e[3]),100,9000)]);X.banner('BAYOUZILLA ATTACKS! Take him down!','rage');N.mute=1},ZH(r,e){netZil.hit(num(e[1]),num(e[2]),num(e[3]),num(e[4]))},ZD(){N.mute=0;netZil.die();N.mute=1}};
 EV.EV=(r,e)=>{N.mute=0;netEvent(String(e[1]));N.mute=1};EV.GS=(r,e)=>{if(e[1]!=N.slot||gator.p)return;const[x,z]=xy(e[2],e[4]);gator.x=x;gator.z=z;gator.y=num(e[3])};
 EV.MP=(r,e)=>netPunch(r,e[1]);EV.MM=(r,e)=>netShoot(r,num(e[1]));
-Object.assign(EV,netCa);EV.RH=(r,e)=>{const[x,z]=xy(e[1],e[2]);netHome(x,z,num(e[3]))};
+Object.assign(EV,netCa);EV.PB=(r,e)=>netDrop(e);EV.RH=(r,e)=>{const[x,z]=xy(e[1],e[2]);netHome(x,z,num(e[3]))};
 export function addEvent(k,f){EV[k]=f}
 const FAST={
   s(r,m){r.links=m[2]|0;r.ready=m[3]|0;r.s=m.slice(4);r.at=N.t;r.fresh=1},
@@ -71,12 +72,12 @@ const pack=b=>[b.id,Math.round(b.x*50),Math.round(b.y*50),Math.round(b.z*50),Mat
 /* ---------- joining a world that is already in pieces ---------- */
 function snapshot(k){const go=(w,l,n=600)=>{for(let i=0;i<l.length;i+=n)send(k,['snap',w,l.slice(i,i+n)])};const ix=(l,f)=>l.map((o,i)=>f(o)?i:-1).filter(i=>i>=0);
   go('h',ix(houses,h=>h.hp<=0&&!h.shop));go('s',ix(shops,s=>s.hp<=0));go('b',ix(bridges,b=>b.down));go('f',ix(fences,f=>f.off));const live=new Set(trees);go('t',treeById.filter(t=>!live.has(t)).map(t=>t.id));go('r',all0.filter(b=>b.dead).map(b=>b.id));go('m',all0.filter(b=>!b.dead&&b.paid&&H(b.x-b.x0,b.z-b.z0)>.25).map(pack),120);for(const f of snapMore)f(go);send(k,['snapE'])}
-export const snapMore=[],snapApply={};
+export const snapMore=[go=>go('cb',brokenPieces())],snapApply={cb:i=>dropPiece(i)};
 function applySnap(w,l){if(!Array.isArray(l))return;for(const i of l){if(w=='h'){const h=houses[i];if(h&&h.hp>0)X.liftHouse(h)}else if(w=='s'){const s=shops[i];if(s&&s.hp>0)s.tower?takeTower(s):X.liftShop(s)}else if(w=='b'){bridges[i]&&!bridges[i].down&&takeBridge(bridges[i])}else if(w=='f'){fences[i]&&breakFence(fences[i],0,0,9)}else if(w=='t'){treeById[i]&&dropTree(treeById[i])}else if(w=='r'){all0[i]&&!all0[i].dead&&remove(all0[i])}else if(w=='m'){body(0,i,1);const b=all0[i[0]];if(b)b.paid=1}else if(snapApply[w])snapApply[w](i)}}
 
 /* ---------- every frame ---------- */
 function myState(){const p=X.P[0],D=p.D,sp=X.space(),R=D.ride,b=ownBall(),u=ownUfo();const fl=(D.ground?1:0)|(D.flop?2:0)|(D.swim?4:0)|(D.rage>0?8:0)|(D.hold?16:0)|(D.rag?32:0)|(D.seg?64:0)|(D.hat?128:0)|(sp?256:0)|(X.launching()?512:0)|(D.chute?1024:0);let ride=0;
-  if(D.fly)ride=['f',planes.indexOf(D.fly),r1(D.fly.x),r1(D.fly.y),r1(D.fly.z),r2(D.fly.yaw),r2(D.fly.pitch),r2(D.fly.roll)];else if(R&&R.kind=='gator')ride=['g'];else if(R&&R===u&&u)ride=['u',r1(u.x),r1(u.y),r1(u.z),r2(u.yaw),u.beam?1:0];else if(R&&R.kind=='mech')ride=mechState(R);else if(R)ride=rideState(R)||0;
+  if(D.fly)ride=['f',planes.indexOf(D.fly),r1(D.fly.x),r1(D.fly.y),r1(D.fly.z),r2(D.fly.yaw),r2(D.fly.pitch),r2(D.fly.roll)];else if(R&&R.kind=='gator')ride=['g'];else if(R&&R===u&&u)ride=['u',r1(u.x),r1(u.y),r1(u.z),r2(u.yaw),u.beam?1:0];else if(R&&R.kind=='mech')ride=mechState(R);else if(R&&R.kind=='parrot')ride=parrotState(R);else if(R)ride=rideState(R)||0;
   return[r2(D.x),r2(D.y),r2(D.z),r1(D.vx),r1(D.vy),r1(D.vz),r2(D.yaw),r2(D.scale),fl,ride,b?[r1(b.x),r1(b.y),r1(b.z),r2(b.r),r2(b.q.x),r2(b.q.y),r2(b.q.z),r2(b.q.w),R===b?1:0]:0,gatorState()]}
 const sendMe=()=>sendFast('s',linkBits(),N.ready,...myState()),who=()=>emit('w',N.name,N.look,Math.round(X.S.fines),N.world);
 const rideDraw={};export const onRide=(k,f)=>{rideDraw[k]=f};
@@ -94,7 +95,7 @@ function moveRemote(r,dt){const s=r.s,D=r.D;if(!s||!r.dog)return;const age=Math.
   if(kind=='f'&&planes[ride[1]]){const o=planes[ride[1]];if(o.st!='gone'&&o.st!='fly'){r.plane=o;o.st='net';o.net=1;o.x=lerp(o.x,ride[2],k);o.y=lerp(o.y,ride[3],k);o.z=lerp(o.z,ride[4],k);o.yaw+=ang(ride[5],o.yaw)*k;o.pitch=ride[6];o.roll=lerp(o.roll,ride[7],k);o.v=36;o.g.position.set(o.x,o.y,o.z);o.g.rotation.set(-o.pitch,o.yaw,o.roll);pitch=-o.pitch;roll=o.roll}}
   netGator(r.slot,Array.isArray(s[11])?s[11]:null,r,dt);netRocket(r.slot,r.space?2:fl&512?1:0,dt);
   if(kind=='u'){r.ufo=r.ufo||ufoMesh();const u=r.ufo;u.g.position.lerp(new T.Vector3(ride[1],ride[2],ride[3]),far||!u.on?1:k);u.on=1;u.g.rotation.y=ride[4];const gy=terrain(u.g.position.x,u.g.position.z);u.bm.visible=!!ride[5];u.bm.position.set(u.g.position.x,u.g.position.y-1,u.g.position.z);u.bm.scale.set(1,Math.max(1,u.g.position.y-1-gy),1)}else if(r.ufo){r.ufo.off();r.ufo=null}
-  netMech(r,kind=='m'?ride:null,dt);netRide(r,ride,dt);
+  netMech(r,kind=='m'?ride:null,dt);netRide(r,ride,dt);netParrot(r,kind=='q'?ride:null,dt);
   if(kind&&rideDraw[kind])rideDraw[kind](r,ride,dt);
   const b=Array.isArray(s[10])?s[10]:null;if(b||rballs[r.slot])netBall(r.slot,b,b&&b[8]?r:null,dt);
   if(D.seg){r.segM=r.segM||segMesh();if(!r.segM.parent)X.scene.add(r.segM);r.segM.position.set(D.x,D.y,D.z);r.segM.rotation.y=D.yaw}else if(r.segM&&r.segM.parent)X.scene.remove(r.segM);
