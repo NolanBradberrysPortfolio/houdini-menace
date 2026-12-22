@@ -5,7 +5,7 @@ import {bodies,remove,charge,write,regridBody,fences,breakFence,explode,puff,nea
 import {shops} from './shops.js';
 import {caState,setCa,netCa,rideState,netRide} from './cafun.js';
 import {mechState,netMech,netPunch,netShoot} from './mech.js';
-import {netRocket} from './space.js';
+import {netRocket,netHome} from './space.js';
 import {trainState,setTrain,netDerail,netShow,pullLever} from './events.js';
 import {hitBridge,sink,boats,takeTower,takeBridge} from './waterway.js';
 import {planes,crashPlane,POWER} from './antics.js';
@@ -54,7 +54,7 @@ const EV={
   ZS(r,e){const[x,z]=xy(e[1],e[2]);N.mute=0;netZil.spawn([x,z,clamp(num(e[3]),100,9000)]);X.banner('BAYOUZILLA ATTACKS! Take him down!','rage');N.mute=1},ZH(r,e){netZil.hit(num(e[1]),num(e[2]),num(e[3]),num(e[4]))},ZD(){N.mute=0;netZil.die();N.mute=1}};
 EV.EV=(r,e)=>{N.mute=0;netEvent(String(e[1]));N.mute=1};EV.GS=(r,e)=>{if(e[1]!=N.slot||gator.p)return;const[x,z]=xy(e[2],e[4]);gator.x=x;gator.z=z;gator.y=num(e[3])};
 EV.MP=(r,e)=>netPunch(r,e[1]);EV.MM=(r,e)=>netShoot(r,num(e[1]));
-Object.assign(EV,netCa);
+Object.assign(EV,netCa);EV.RH=(r,e)=>{const[x,z]=xy(e[1],e[2]);netHome(x,z,num(e[3]))};
 export function addEvent(k,f){EV[k]=f}
 const FAST={
   s(r,m){r.links=m[2]|0;r.ready=m[3]|0;r.s=m.slice(4);r.at=N.t;r.fresh=1},
