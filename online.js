@@ -23,7 +23,7 @@ const pool=[];
 function join(k){let r=N.R.get(k);if(r)return r;r=X.mkP(10+k);Object.assign(r,{slot:k,remote:1,name:'',look:'houdini',fines:0,ready:0,s:null,seen:N.t,col:COL[k],pull:null});r.D.remote=r;N.R.set(k,r);return r}
 function dress(r){if(r.dog&&r.dogLook==r.look)return;undress(r);const i=pool.findIndex(d=>d.look0==r.look&&d.col0==r.col);r.dog=i>=0?pool.splice(i,1)[0]:X.newDog(r.look,r.col);r.dog.look0=r.look;r.dog.col0=r.col;r.dogLook=r.look;r.dog.detail(X.low()?8:14);X.scene.add(r.dog.root);r.dog.root.visible=false;if(!r.tag){r.tag=document.createElement('div');r.tag.className='ntag';tags.append(r.tag)}r.tag.style.setProperty('--c',r.col);r.tag.textContent=r.name}
 function undress(r){if(r.dog){X.scene.remove(r.dog.root);if(r.hatM){r.dog.head.remove(r.hatM);r.hatM=null}pool.push(r.dog);r.dog=null}}
-function drop(k,msg){const r=N.R.get(k);if(!r)return;undress(r);if(r.tag)r.tag.remove();if(r.segM)X.scene.remove(r.segM);if(r.ufo)r.ufo.off();netBall(k,null);netGator(k,null);netMech(r,null);netParrot(r,null);netRide(r,null);netRocket(k,null);freeRide(r,0);N.R.delete(k);delete N.links[k];if(msg&&r.name)X.note(`${r.name} went home`);board()}
+function drop(k,msg){const r=N.R.get(k);if(!r)return;undress(r);if(r.tag)r.tag.remove();if(r.mark)r.mark.remove();if(r.segM)X.scene.remove(r.segM);if(r.ufo)r.ufo.off();netBall(k,null);netGator(k,null);netMech(r,null);netParrot(r,null);netRide(r,null);netRocket(k,null);freeRide(r,0);N.R.delete(k);delete N.links[k];if(msg&&r.name)X.note(`${r.name} went home`);board()}
 function freeRide(r,kind){if(r.plane&&kind!='f'){const o=r.plane;r.plane=null;if(o.st=='net'){o.st='ghost';o.vy=0}}}
 const seenName=s=>String(s||'').replace(/[^\w .!?'-]/g,'').trim().slice(0,12);
 
@@ -107,7 +107,20 @@ function moveRemote(r,dt){const s=r.s,D=r.D;if(!s||!r.dog)return;const age=Math.
   if(g.visible){g.position.set(D.x,D.y+(D.seg?.42:0),D.z);if(fl&32){D.ragA=(D.ragA||0)+9*dt;pitch=D.ragA;roll=D.ragA*.6}else D.ragA=0;g.rotation.set(pitch,D.yaw,roll);g.scale.setScalar(D.scale);r.dog.head.scale.setScalar(POWER.head?2.1:1);const sp=H(D.vx,D.vz);r.dog.update(dt,{speed:D.seg||ride&&kind!='g'?0:D.rage?sp*.75:sp,vy:D.vy,ground:D.ground,flop:D.flop,swim:D.swim,yawRate:D.yawRate,hold:!!(fl&16),rage:D.rage>0})}}
 /* floating names, drawn after the cameras have moved */
 const V=new T.Vector3();
-export function drawTags(show){for(const r of N.R.values()){if(!r.tag)continue;const D=r.D,c=X.P[0].cam;V.set(D.x,D.y+D.scale*1.35+.35,D.z);const d=V.distanceTo(c.position);V.project(c);if(!show||r.space||!r.placed||V.z>1||Math.abs(V.x)>1.05||d>260){r.tag.style.opacity=0;continue}r.tag.style.opacity=1;r.tag.style.transform=`translate(${(V.x*.5+.5)*innerWidth}px,${(.5-V.y*.5)*innerHeight}px) translate(-50%,-100%) scale(${clamp(1.15-d/90,.62,1)})`}}
+/* a red marker that never loses a friend: over their head while they are in view, at the edge of the screen with an arrow when not */
+const M=new T.Vector3(),MARK='<svg viewBox="0 0 40 40"><path d="M20 38 5 14 14 14 14 3 26 3 26 14 35 14Z"/></svg><span></span>';
+const feet=m=>{const f=m*3.281;return f<1000?Math.round(f/(f<100?1:10))*(f<100?1:10)+' ft':(f/5280).toFixed(f<5280?2:1)+' mi'};
+function drawMark(r,show){if(!r.met||!r.placed||r.space||!show){if(r.mark)r.mark.style.display='none';return}
+  if(!r.mark){r.mark=document.createElement('div');r.mark.className='pal';r.mark.innerHTML=MARK;tags.append(r.mark)}
+  const D=r.D,me=X.P[0].D,c=X.P[0].cam,w=innerWidth,h=innerHeight,d=H(D.x-me.x,D.y-me.y,D.z-me.z);M.set(D.x,D.y+D.scale*1.35+.35,D.z).applyMatrix4(c.matrixWorldInverse);const front=M.z<-.1,sx=M.x;let x,y;
+  if(front){M.applyMatrix4(c.projectionMatrix);x=(M.x*.5+.5)*w;y=(.5-M.y*.5)*h-6}
+  const L=58,R=w-58,T0=122,B=h-Math.min(120,h*.27);let a=0;
+  if(!front){x=sx<0?L:R;y=Math.abs(sx)<d*.25?B:h*.55;if(y==B)x=clamp(w/2+sx/d*w*2,L,R);a=y==B?0:sx<0?90:-90}
+  else{const q=clamp(x,L,R);let v=clamp(y,T0,B);if(q!=x)v=clamp(v,Math.max(T0,h*.56),B);   /* the sides stay clear of the buttons and the scoreboard */
+    if(q!=x||y<0||y>B)a=Math.atan2(y-v,x-q)*180/Math.PI-90;x=q;y=v}
+  const s=r.mark.style;s.display='';s.transform=`translate(${Math.round(x)}px,${Math.round(y)}px) translate(-50%,-100%)`;r.mark.firstChild.style.transform=`rotate(${Math.round(a)}deg)`;
+  const t=r.name+' '+feet(d);if(r.markT!==t)r.mark.lastChild.textContent=r.markT=t}
+export function drawTags(show){for(const r of N.R.values()){drawMark(r,show);if(!r.tag)continue;const D=r.D,c=X.P[0].cam;V.set(D.x,D.y+D.scale*1.35+.35,D.z);const d=V.distanceTo(c.position);V.project(c);if(!show||r.mark&&r.mark.style.display!='none'||r.space||!r.placed||V.z>1||Math.abs(V.x)>1.05||d>260){r.tag.style.opacity=0;continue}r.tag.style.opacity=1;r.tag.style.transform=`translate(${(V.x*.5+.5)*innerWidth}px,${(.5-V.y*.5)*innerHeight}px) translate(-50%,-100%) scale(${clamp(1.15-d/90,.62,1)})`}}
 /* bump into friends */
 export function bumpRemotes(D,r,fast,time){for(const q of N.R.values()){const o=q.D;if(!q.placed||q.space||o.ride||D.ride)continue;const dx=o.x-D.x,dz=o.z-D.z,d=H(dx,dz)||.1,m=r+.38*o.scale*(o.rage?1.7:1);if(d>m||Math.abs(o.y-D.y)>1.1*Math.max(D.scale,o.scale))continue;D.x-=dx/d*(m-d)*.7;D.z-=dz/d*(m-d)*.7;
     if((fast||D.rage>0)&&!(D.bump>time)){D.bump=time+.8;const f=D.rage>0?22:12;emit('bp',q.slot,r1(dx/d*f),D.rage>0?13:6,r1(dz/d*f),D.rage>0||H(D.vx,D.vz)>10?1:0);X.sfx('boing',D);X.hint(`Bonked ${q.name}!`)}}}

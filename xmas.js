@@ -94,7 +94,8 @@ function buildPile(home){const f=Math.max(...home.r.map(r=>r[3])),g0=home.garage
   const w=new T.Mesh(new T.TubeGeometry(cv,420,.012,4),wireM),bx=new T.Mesh(new T.BoxGeometry(.8,.45,.6),new T.MeshStandardMaterial({color:'#b58a55',roughness:.9}));bx.position.set(.95,.23,.35);bx.rotation.y=.5;w.castShadow=bx.castShadow=true;g.add(w,m,bx);g.position.set(pile.x,pile.y,pile.z);X.scene.add(g)}
 
 /* ---------- the golden doodle two doors down ---------- */
-const gd={x:0,y:0,z:0,vx:0,vy:0,vz:0,yaw:0,h:1.5,scale:1.02,st:'in',t:0,a:0,dir:1,ground:true,pt:0,yr:0,link:null,wt:0,wrap:0,tt:0};
+const gd={x:0,y:0,z:0,vx:0,vy:0,vz:0,yaw:0,h:1.5,scale:1.02,st:'in',t:0,a:0,dir:1,ground:true,pt:0,yr:0,link:null,wt:0,wrap:0,tt:0,age:0,early:0};
+export const callDoodle=()=>{gd.early=1;emit('XD')};   // picked from the quest list: come out right away
 let gh,door=[0,0],link,netS=null,sendT=0;
 function buildDoodle(){gh=houses[29];const f=gh.door||[0,Math.max(...gh.r.map(r=>r[3]))];door=toWorld(gh,f[0],f[1]+1.1);home();gd.dog=new Dog(X.scene,LOW||X.low(),{tip:'#e8b055',root:'#8f5a1f',light:'#f2c274',collar:'#c4281f',doodle:1});gd.dog.root.visible=false}
 function home(){gd.st='in';gd.wt=0;gd.link=null;gd.xm=0;gd.x=door[0];gd.z=door[1];gd.y=floor(...door,1);gd.vx=gd.vz=gd.vy=0;gd.yaw=Math.atan2(-gh.sa,gh.ca)}
@@ -106,7 +107,7 @@ function greet(){if(!gd.met){gd.met=1;X.banner('Goldie wants to play!','task')}}
 function moveTo(x,z,sp,dt){const dx=x-gd.x,dz=z-gd.z,d=H(dx,dz)||.01,v=Math.min(sp,d*5),k=1-Math.exp(-dt*(gd.ground?7:2.5));gd.vx=lerp(gd.vx,dx/d*v,k);gd.vz=lerp(gd.vz,dz/d*v,k);return d}
 function hop(v=8.5){if(gd.ground){gd.vy=v;gd.ground=false}}
 function think(dt){const t=X.time(),l=folks();let p=null,bd=1e9;for(const q of l){const d=H(q.D.x-gd.x,q.D.z-gd.z)-(q===gd.link?6:0);if(d<bd){bd=d;p=q}}gd.t+=dt;if(gd.st!='in')gd.pt+=dt;gd.flop=gd.bow=0;
-  if(gd.st=='in'){gd.wt+=dt;if(p&&bd<64&&gd.wt>5)out();return}
+  if(gd.st=='in'){gd.wt+=dt;if(p&&bd<64&&gd.wt>5&&(gd.age>300||gd.early))out();return}   // she waits five minutes: Danny's fireworks come first
   if(!p||bd>125){home();return}
   const D=p.D,d=H(D.x-gd.x,D.z-gd.z),s=clamp(D.scale,.7,4),sp=H(D.vx,D.vz),big=D.rage>0;
   // no way through: she turns up right behind you, like dogs do
@@ -147,7 +148,7 @@ export function stepXmas(dt){const t=X.time(),texas=X.P[0].D.x>-300;uH.value=inn
     if(D.xm&&D.cool>2.4&&t-(p.xmT||0)>.5)untangle(p);dressUp(p.dog,D.xm);if(D.xm&&p.dog&&D.x>-480)trail(p,D,D.scale,dt);else hideTrail(p)}
   if(N.on)for(const r of remotes()){const on=r.s&&(r.s[8]&2048);r.D.xm=on?1:0;dressUp(r.dog,on);if(on&&r.placed&&!r.space)trail(r,r.D,r.D.scale,dt);else hideTrail(r)}
   // the doodle: one device decides, the others follow along
-  const boss=isHost();if(boss){netS=null;think(dt);if(gd.st!='in')body(dt);if(N.on&&N.R.size&&(sendT-=dt)<0){sendT=.08;const l=gd.link;sendFast('gd',...[gd.x,gd.y,gd.z,gd.yaw,gd.vx,gd.vy,gd.vz].map(v=>+v.toFixed(2)),(gd.st!='in'?1:0)|(gd.ground?2:0)|(gd.xm?4:0)|(gd.flop?8:0)|(gd.bow?16:0)|(gd.swim?32:0),l?l.remote?l.slot:N.slot:0)}}
+  gd.age+=dt;const boss=isHost();if(boss){netS=null;think(dt);if(gd.st!='in')body(dt);if(N.on&&N.R.size&&(sendT-=dt)<0){sendT=.08;const l=gd.link;sendFast('gd',...[gd.x,gd.y,gd.z,gd.yaw,gd.vx,gd.vy,gd.vz].map(v=>+v.toFixed(2)),(gd.st!='in'?1:0)|(gd.ground?2:0)|(gd.xm?4:0)|(gd.flop?8:0)|(gd.bow?16:0)|(gd.swim?32:0),l?l.remote?l.slot:N.slot:0)}}
   else if(netS){const a=netS,fl=a[7],k=1-Math.exp(-dt*12),was=gd.st;gd.st=fl&1?'run':'in';const far=was=='in'||H(a[0]-gd.x,a[2]-gd.z)>12;gd.x=far?a[0]:lerp(gd.x,a[0]+a[4]*.05,k);gd.y=far?a[1]:lerp(gd.y,a[1],k);gd.z=far?a[2]:lerp(gd.z,a[2]+a[6]*.05,k);gd.vx=a[4];gd.vy=a[5];gd.vz=a[6];gd.face=a[3];gd.ground=!!(fl&2);gd.xm=fl&4?1:0;gd.flop=fl&8;gd.bow=fl&16;gd.swim=!!(fl&32);gd.link=a[8]?a[8]==N.slot?X.P[0]:N.R.get(a[8])||null:null;if(gd.st!='in')greet()}
   pose(dt);dressUp(gd.dog,gd.xm);if(gd.xm&&gd.st!='in'&&!gd.link)trail(gd,gd,1,dt);else hideTrail(gd);drawLink();
   // who is close enough to which house
@@ -158,7 +159,7 @@ export function stepXmas(dt){const t=X.time(),texas=X.P[0].D.x>-300;uH.value=inn
   if(duskT>0)duskT-=dt;XM.show=duskT>68;const w=!texas?0:duskT>0?.86:!fin&&lit&&X.P.some(p=>p.D.xm)?.18+lit/NEED*.5:0;XM.dark=lerp(XM.dark,w,Math.min(1,dt*.7));uDark.value=XM.dark;uSnow.value=lerp(uSnow.value,texas&&duskT>0?.85:0,Math.min(1,dt*.6));sm.visible=uSnow.value>.02;X.use(X.P[0])}
 export const XMAS_WHERE={xmas:()=>{const D=X.cur().D;if(!D.xm)return pile;let b=null,bd=1e9;for(const d of deco)if(d&&!d.on&&d.h.hp>0){const e=H(d.h.x-D.x,d.h.z-D.z);if(e<bd){bd=e;b=d.h}}return b},doodle:()=>gd.st=='in'?{x:door[0],z:door[1]}:gd};
 export function initXmas(x,h){X=x;buildDeco();buildPile(h);buildDoodle();
-  addEvent('XH',(r,e)=>lightHouse(e[1]|0,r.D.x,r.D.z));
+  addEvent('XD',()=>{gd.early=1});addEvent('XH',(r,e)=>lightHouse(e[1]|0,r.D.x,r.D.z));
   addEvent('XF',(r,e)=>{const on=N.on;N.mute=0;N.on=0;try{finale(clamp(+e[1]||0,-500,400),clamp(+e[2]||0,-500,600))}finally{N.on=on;N.mute=1}});   // same show here, without sending it back
   addEvent('XT',(r,e)=>{if(e[1]==N.slot){N.mute=0;tied(X.P[0]);N.mute=1}});addFast('gd',(r,m)=>{if(!isHost())netS=m.slice(2)});
   snapMore.push(go=>go('xh',deco.map((d,i)=>d&&d.on?i:-1).filter(i=>i>=0)));snapApply.xh=i=>{lightHouse(i|0,0,0,0);if(lit>NEED)fin=1}}
