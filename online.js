@@ -81,7 +81,10 @@ function myState(){const p=X.P[0],D=p.D,sp=X.space(),R=D.ride,b=ownBall(),u=ownU
   return[r2(D.x),r2(D.y),r2(D.z),r1(D.vx),r1(D.vy),r1(D.vz),r2(D.yaw),r2(D.scale),fl,ride,b?[r1(b.x),r1(b.y),r1(b.z),r2(b.r),r2(b.q.x),r2(b.q.y),r2(b.q.z),r2(b.q.w),R===b?1:0]:0,gatorState()]}
 const sendMe=()=>sendFast('s',linkBits(),N.ready,...myState()),who=()=>emit('w',N.name,N.look,Math.round(X.S.fines),N.world);
 const rideDraw={};export const onRide=(k,f)=>{rideDraw[k]=f};
-export function stepOnline(dt){if(!N.on)return;N.t+=dt;const now=performance.now();
+/* a tab in the background gets no frames: say hello and hand over the world all the same, or friends join an empty street */
+let stepAt=0;
+function greet(){inbox=inbox.filter(([k,m,q])=>{if(q||!['open','w','snap?'].includes(m[0]))return true;const r=N.R.get(k);if(r)try{quiet(()=>EV[m[0]](r,m,k))}catch(e){console.error('online',m[0],e)}return false})}
+export function stepOnline(dt){if(!N.on)return;N.t+=dt;const now=performance.now();stepAt=now;
   if(inbox.length){const l=inbox.splice(0,X.space()?0:260);for(const[k,m,q]of l){const r=N.R.get(k);if(!r)continue;X.useMe();try{q?quiet(()=>FAST[m[0]](r,m)):EV[m[0]]&&quiet(()=>EV[m[0]](r,m,k))}catch(e){if(!N.err){N.err=1;console.error('online',m[0],e)}}N.mute=0;N.ghost=0}}
   X.useMe();for(const r of[...N.R.values()]){if(now-r.seen>9000){drop(r.slot,1);continue}moveRemote(r,dt)}
   sendT-=dt;if(sendT<=0){sendT=.066;sendMe();const z=zilState();if(z&&(N.zt=(N.zt||0)+1)%2)sendFast('z',z);for(const r of N.R.values())if(r.pull&&H(r.pull[0],r.pull[1],r.pull[2])>.4){emit('pl',r.slot,...r.pull.map(r1));r.pull=null}flush()}
@@ -113,7 +116,11 @@ export const pullRemote=(o,x,y,z)=>{const r=o.remote;r.pull=r.pull||[0,0,0];r.pu
 /* ---------- scoreboard, room panel ---------- */
 function rows(){return[{name:N.name+' (you)',fines:X.S.fines,col:COL[N.slot],me:1},...[...N.R.values()].filter(r=>r.met).map(r=>({name:r.name,fines:r.fines,col:r.col,r}))].sort((a,b)=>b.fines-a.fines)}
 function board(){const b=$('board');if(!b)return;b.replaceChildren();b.classList.toggle('on',!!N.on);if(!N.on)return;const h=document.createElement('div');h.className='bh';h.textContent=`Room ${N.code}  ${N.R.size+1}/8`;b.append(h);for(const q of rows()){const d=document.createElement('div'),i=document.createElement('i'),n=document.createElement('span'),v=document.createElement('b');i.style.background=q.col;n.textContent=q.name+(q.r&&q.r.space?' (in space)':'');v.textContent='$'+Math.round(q.fines).toLocaleString();d.append(i,n,v);b.append(d)}
-  const f=$('friends');f.replaceChildren();for(const r of N.R.values())if(r.met){const e=document.createElement('button');e.textContent='Go to '+r.name;e.onclick=()=>X.goTo(r);f.append(e)}$('onRow').style.display=N.on?'':'none';$('roomTxt').textContent=N.on?`Room ${N.code}`:''}
+  const f=$('friends');f.replaceChildren();for(const r of N.R.values())if(r.met){const e=document.createElement('button');e.textContent='Go to '+r.name;e.onclick=()=>visit(r);f.append(e)}$('onRow').style.display=N.on?'':'none';pals();$('roomTxt').textContent=N.on?`Room ${N.code}`:''}
+/* always on screen while friends are here: one tap and you stand beside them */
+function visit(r){$('pals').classList.remove('on');if(!r.placed){X.note(`Still looking for ${r.name}. Try again in a second`);return}if(r.space){X.note(`${r.name} is in space right now`);return}X.goTo(r)}
+function pals(){const l=N.on?[...N.R.values()].filter(r=>r.met):[],b=$('palBtn'),p=$('pals');b.style.display=l.length?'':'none';b.textContent=l.length==1?'Go to '+l[0].name:'Go to a friend';b.onclick=()=>{if(l.length==1)visit(l[0]);else p.classList.toggle('on')};if(l.length<2)p.classList.remove('on');
+  const key=l.map(r=>r.slot+r.name).join();if(p.dataset.k==key)return;p.dataset.k=key;p.replaceChildren();for(const r of l){const e=document.createElement('button');e.className='sm';e.textContent=r.name;e.onclick=()=>visit(r);p.append(e)}}
 const store=(k,v)=>{try{if(v!=null)localStorage.setItem(k,v);return localStorage.getItem(k)||''}catch(e){return''}};
 const link=()=>HOME+'?room='+N.code;
 async function invite(b){const t=b.textContent;try{if(navigator.share&&X.low()){await navigator.share({title:'Houdini: Neighborhood Menace',text:'Come wreck the neighborhood with me. Room '+N.code,url:link()});return}await navigator.clipboard.writeText(link());b.textContent='Link copied!'}catch(e){if(e&&e.name=='AbortError')return;prompt('Send this link to your friends:',link());return}setTimeout(()=>b.textContent=t,1800)}
@@ -121,7 +128,7 @@ let busy=0;
 async function enter(code,fresh){if(busy)return;const msg=$('netMsg');N.name=seenName($('nick').value)||(X.look()=='daisy'?'Daisy':'Houdini');N.look=X.look();store('houdini.name',N.name);if(code.length!=5){msg.textContent='Room codes are 5 letters';return}busy=1;msg.textContent='Opening the gate…';$('mkRoom').disabled=$('goRoom').disabled=true;
   try{await connect(code);$('netUi').classList.remove('on');X.startOnline();X.note(fresh?`Room ${code} is open. Pause to invite friends`:`Joining room ${code}…`,1);board()}catch(e){leave();msg.textContent=e.message=='full'?'That room already has 8 dogs in it.':'Could not reach the online service. Check the internet connection and try again.'}busy=0;$('mkRoom').disabled=$('goRoom').disabled=false}
 export function openRoom(){if(!/github\.io$|^localhost$|^127\./.test(location.hostname)){window.open(HOME+'?online=1','_blank');return}$('netUi').classList.add('on');$('netMsg').textContent='';$('nick').focus({preventScroll:true})}
-export function initOnline(x){X=x;tags=$('tags');N.onMsg=onMsg;N.onStatus=board;N.onBeat=()=>{sendMe();who()};$('nick').value=store('houdini.name');
+export function initOnline(x){X=x;tags=$('tags');N.onMsg=onMsg;N.onStatus=board;N.onBeat=()=>{if(performance.now()-stepAt>1500)greet();sendMe();who()};$('nick').value=store('houdini.name');
   const q=new URLSearchParams(location.search),c=cleanCode(q.get('room'));$('onBtn').onclick=openRoom;$('netX').onclick=()=>$('netUi').classList.remove('on');$('mkRoom').onclick=()=>enter(newCode(),1);$('goRoom').onclick=()=>enter(cleanCode($('code').value));$('code').oninput=()=>{$('code').value=cleanCode($('code').value)};$('nick').onkeydown=$('code').onkeydown=e=>e.stopPropagation();
   $('invite').onclick=e=>{if(N.on)invite(e.currentTarget);else openRoom()};$('leaveRoom').onclick=()=>{for(const k of[...N.R.keys()])drop(k);leave();board();X.note('You left the room')};addEventListener('pagehide',()=>{if(N.on)leave()});
   if(c){$('code').value=c;openRoom();$('netMsg').textContent=`You're invited to room ${c}. Pick a name and tap Join.`}else if(q.get('online'))openRoom()}
