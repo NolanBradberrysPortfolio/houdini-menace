@@ -4,7 +4,7 @@ const R=rng(5),rr=(a,b)=>a+(b-a)*R();
 /* Curly fur: each part is drawn many times, each layer pushed out a little and cut into curls. */
 let TINT=null,ALL=[];const V3=c=>{c=C(c);return`vec3(${c.r.toFixed(4)},${c.g.toFixed(4)},${c.b.toFixed(4)})`};
 function fur(geo,{len=.05,tip,root,dens=42,curl=.45,droop=.25,shells=14,silver=null,end=null,lean=null,eye=null}){
-  dens*=2.05;if(TINT&&!TINT.small){tip=silver||/c9c4c0|d6d2ce|cdc8c4/.test(tip)?TINT.light:TINT.tip;root=TINT.root;silver=null}
+  dens*=2.05;if(TINT&&!TINT.small){tip=silver||/c9c4c0|d6d2ce|cdc8c4/.test(tip)?TINT.light:TINT.tip;root=TINT.root;silver=null;if(TINT.doodle&&len>.035&&len<.06){len*=1.3;curl*=.75;droop+=.3}}
   const g=new T.InstancedBufferGeometry();for(const k in geo.attributes)g.setAttribute(k,geo.attributes[k]);if(geo.index)g.setIndex(geo.index);
   const s=new Float32Array(shells);{let k=0;const seen=new Set();for(let d=1;k<shells;d*=2)for(let j=0;j<=d&&k<shells;j++){const v=j/d;if(!seen.has(v)){seen.add(v);s[k++]=v}}}g.setAttribute('sh',new T.InstancedBufferAttribute(s,1));g.instanceCount=shells;ALL.push([g,shells]);
   const m=new T.MeshStandardMaterial({color:'#fff',roughness:.82,envMapIntensity:.85});
@@ -79,6 +79,9 @@ export class Dog{
     const t=this.tail=G(b,0,.12,-.36);t.add(fur(tube([[0,-.03,0,.03,.03],[0,.05,-.02,.034,.034],[0,.15,-.03,.03,.03],[0,.17,-.03,.01,.01]],'y',10),{...BODY,len:.03,dens:50}));
     const pom=this.pom=G(t,0,.2,-.0);pom.add(fur(ball(.075,.07,.09),{...HEAD,tip:'#7d6e68',root:'#2c2423',len:.05,dens:40,curl:.5}));
     pom.add(locks(low?45:80,()=>{const a=rr(0,6.283),u=rr(-.5,1),s=Math.sqrt(1-u*u);return[[Math.cos(a)*s*.08,u*.07,Math.sin(a)*s*.09],[Math.cos(a)*s,u*.8-.1,Math.sin(a)*s]]},.05,.0065,['#544c4b','#695f5c','#3f3837','#786d69']));
+    if(look&&look.doodle){ // a doodle has a feathery plume where the poodle has a pompom
+      while(pom.children.length)pom.remove(pom.children[0]);pom.position.y=.14;pom.add(fur(tube([[0,-.02,0,.02,.02],[0,.02,-.01,.045,.045],[0,.1,-.04,.055,.055],[0,.19,-.05,.05,.05],[0,.27,-.02,.03,.03],[0,.3,0,.01,.01]],'y',12),{...BODY,len:.06,dens:36,curl:.3}));
+      pom.add(locks(low?90:200,()=>{const u=R(),a=rr(0,6.283);return[[Math.cos(a)*.05,u*.27,-.03+Math.sin(a)*.05],[Math.cos(a),.2-u*.5,Math.sin(a)-.5]]},.13,.0065,['#6d6664','#8a827f']))}
     // legs: [hip pivot, knee pivot]
     this.legs=[];for(const[x,z,f]of[[-.095,.24,1],[.095,.24,1],[-.095,-.27,0],[.095,-.27,0]]){
       const c={...BODY,silver:f?['y',.06,-.14]:['y',-.03,-.24]},hip=G(b,x,-.03,z),up=f?[[0,.07,0,.02,.03],[0,.04,0,.07,.1],[0,-.1,0,.06,.075],[0,-.27,0,.046,.05],[0,-.31,0,.03,.03]]:[[0,.1,0,.02,.03],[0,.06,.0,.08,.13],[0,-.08,.01,.074,.105],[0,-.24,.0,.05,.056],[0,-.29,0,.03,.03]];
